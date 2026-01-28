@@ -4,7 +4,7 @@ Tests for configuration classes.
 
 import pytest
 
-from config import DatabaseConfig, QueueConfig, BrokerConfig
+from postgres_messaging.config import DatabaseConfig, QueueConfig, BrokerConfig
 
 
 class TestDatabaseConfig:

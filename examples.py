@@ -6,10 +6,10 @@ import asyncio
 import asyncpg
 from typing import Any
 
-from interfaces import Message
-from producer import PostgresProducer
-from consumer import PostgresConsumer, with_retry, filter_messages
-from queue import PostgresQueue, create_queue_if_not_exists
+from postgres_messaging.interfaces import Message
+from postgres_messaging.producer import PostgresProducer
+from postgres_messaging.consumer import PostgresConsumer, with_retry, filter_messages
+from postgres_messaging.queue import PostgresQueue, create_queue_if_not_exists
 
 
 async def example_basic_usage():

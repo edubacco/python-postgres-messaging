@@ -5,8 +5,8 @@ Tests for the Queue implementation.
 import pytest
 from unittest.mock import AsyncMock
 
-from queue import PostgresQueue, create_queue_if_not_exists, list_queues
-from exceptions import QueueNotFoundError
+from postgres_messaging.queue import PostgresQueue, create_queue_if_not_exists, list_queues
+from postgres_messaging.exceptions import QueueNotFoundError
 
 
 class TestPostgresQueue:

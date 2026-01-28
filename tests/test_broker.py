@@ -5,16 +5,16 @@ Tests for the Broker implementation.
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch, mock_open
 
-from broker import (
+from postgres_messaging.broker import (
     PostgresBroker,
     PostgresTransaction,
     create_broker,
     create_broker_from_url
 )
-from producer import PostgresProducer
-from consumer import PostgresConsumer
-from queue import PostgresQueue
-from exceptions import ConnectionError as MessagingConnectionError
+from postgres_messaging.producer import PostgresProducer
+from postgres_messaging.consumer import PostgresConsumer
+from postgres_messaging.queue import PostgresQueue
+from postgres_messaging.exceptions import ConnectionError as MessagingConnectionError
 
 
 class TestPostgresBroker:

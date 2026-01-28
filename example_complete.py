@@ -5,9 +5,9 @@ Complete end-to-end example using the broker.
 import asyncio
 import logging
 
-from config import DatabaseConfig, QueueConfig, BrokerConfig
-from broker import create_broker, create_broker_from_url
-from interfaces import Message
+from postgres_messaging.config import DatabaseConfig, QueueConfig, BrokerConfig
+from postgres_messaging.broker import create_broker, create_broker_from_url
+from postgres_messaging.interfaces import Message
 
 
 # Configure logging

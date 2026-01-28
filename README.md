@@ -51,7 +51,11 @@ class Broker(Protocol):
 ### Installation
 
 ```bash
-pip install -e .
+# Install dependencies with poetry
+poetry install
+
+# Activate virtualenv
+poetry shell
 ```
 
 See [SETUP.md](SETUP.md) for detailed setup instructions.
@@ -116,23 +120,25 @@ async with broker.transaction() as tx:
 
 ```
 .
-├── __init__.py            # Package exports
-├── interfaces.py          # Core Protocol definitions
-├── config.py              # Configuration types
-├── exceptions.py          # Exception hierarchy
-├── broker.py              # Broker implementation ✓
-├── producer.py            # Producer implementation ✓
-├── consumer.py            # Consumer implementation ✓
-├── queue.py               # Queue implementation ✓
-├── serialization.py       # Message serialization ✓
+├── postgres_messaging/    # Main package
+│   ├── __init__.py        # Package exports
+│   ├── interfaces.py      # Core Protocol definitions
+│   ├── config.py          # Configuration types
+│   ├── exceptions.py      # Exception hierarchy
+│   ├── broker.py          # Broker implementation ✓
+│   ├── producer.py        # Producer implementation ✓
+│   ├── consumer.py        # Consumer implementation ✓
+│   ├── queue.py           # Queue implementation ✓
+│   └── serialization.py   # Message serialization ✓
 ├── schema.sql             # Database schema ✓
 ├── ARCHITECTURE.md        # Detailed design docs
 ├── README.md              # This file
 ├── SETUP.md               # Setup guide
 ├── examples.py            # Usage examples
 ├── example_complete.py    # End-to-end example
-├── .tool-versions         # Python version (asdf)
-└── pyproject.toml         # Package configuration
+├── .tool-versions         # Python & Poetry versions (asdf)
+├── pyproject.toml         # Poetry configuration
+└── poetry.lock            # Locked dependencies
 ```
 
 ## Design Principles
@@ -254,7 +260,8 @@ Optional enhancements:
 
 - Python 3.14+ (use asdf: `asdf install`)
 - PostgreSQL 14+
-- asyncpg (async PostgreSQL driver)
+- Poetry for dependency management
+- asyncpg 0.31.0+ (async PostgreSQL driver)
 
 ## License
 

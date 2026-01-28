@@ -6,33 +6,38 @@ This guide will help you set up and run the PostgreSQL messaging library.
 
 - Python 3.14 or higher (managed via asdf)
 - PostgreSQL 14 or higher
-- pip or uv for package management
+- Poetry for dependency management
 
 ## Installation
 
-### 1. Install Python via asdf
+### 1. Install Python and Poetry via asdf
 
 ```bash
 # Install asdf if not already installed
 # See: https://asdf-vm.com/guide/getting-started.html
 
-# Install Python plugin
+# Install Python and Poetry plugins
 asdf plugin add python
+asdf plugin add poetry
 
-# Install Python version specified in .tool-versions
+# Install versions specified in .tool-versions
 asdf install
 ```
 
 ### 2. Install Dependencies
 
 ```bash
-pip install -e .
+# Install dependencies and create virtualenv
+poetry install
+
+# Activate the virtualenv
+poetry shell
 ```
 
-Or if using uv:
+Or run commands without activating the shell:
 
 ```bash
-uv pip install -e .
+poetry run python example_complete.py
 ```
 
 ### 2. Setup PostgreSQL
@@ -207,33 +212,44 @@ psql -U postgres -d messaging -f schema.sql
 
 ### Install Dev Dependencies
 
-```bash
-pip install -e ".[dev]"
-```
-
-Or:
-
-```bash
-uv pip install -e ".[dev]"
-```
+Dev dependencies are automatically installed with `poetry install`. They're in the `[tool.poetry.group.dev.dependencies]` section.
 
 ### Run Type Checking
 
 ```bash
-mypy .
+poetry run mypy postgres_messaging
 ```
 
 ### Run Tests
 
 ```bash
-pytest
+poetry run pytest
+```
+
+Or use the test script:
+
+```bash
+./run_tests.sh
 ```
 
 ### Format Code
 
 ```bash
-black .
-ruff check .
+poetry run black postgres_messaging
+poetry run ruff check postgres_messaging
+```
+
+### Add New Dependencies
+
+```bash
+# Add a runtime dependency
+poetry add package-name
+
+# Add a dev dependency
+poetry add --group dev package-name
+
+# Update dependencies
+poetry update
 ```
 
 ## Next Steps

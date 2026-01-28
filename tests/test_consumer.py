@@ -7,9 +7,9 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
-from consumer import PostgresConsumer, with_retry, filter_messages
-from interfaces import Message, MessageStatus
-from exceptions import MessageProcessingError
+from postgres_messaging.consumer import PostgresConsumer, with_retry, filter_messages
+from postgres_messaging.interfaces import Message, MessageStatus
+from postgres_messaging.exceptions import MessageProcessingError
 
 
 class TestPostgresConsumer:

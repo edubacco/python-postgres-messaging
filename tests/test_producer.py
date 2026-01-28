@@ -9,9 +9,9 @@ from uuid import uuid4
 
 import asyncpg
 
-from producer import PostgresProducer, _row_to_message
-from interfaces import Message, MessageStatus
-from exceptions import SerializationError, QueueNotFoundError
+from postgres_messaging.producer import PostgresProducer, _row_to_message
+from postgres_messaging.interfaces import Message, MessageStatus
+from postgres_messaging.exceptions import SerializationError, QueueNotFoundError
 
 
 class TestPostgresProducer:

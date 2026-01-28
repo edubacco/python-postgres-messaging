@@ -5,7 +5,7 @@ Tests for message serialization.
 import pytest
 import json
 
-from serialization import serialize_payload, deserialize_payload
+from postgres_messaging.serialization import serialize_payload, deserialize_payload
 
 
 class TestSerializePayload:
