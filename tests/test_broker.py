@@ -3,7 +3,7 @@ Tests for the Broker implementation.
 """
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch, mock_open
+from unittest.mock import AsyncMock, MagicMock, Mock, patch, mock_open
 
 from postgres_messaging.broker import (
     PostgresBroker,
@@ -39,7 +39,7 @@ class TestPostgresBroker:
             mock_conn.fetchval = AsyncMock(return_value=1)
             mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
             mock_conn.__aexit__ = AsyncMock(return_value=None)
-            mock_pool.acquire.return_value = mock_conn
+            mock_pool.acquire = Mock(return_value=mock_conn)
 
             mock_create_pool.return_value = mock_pool
 
@@ -237,7 +237,7 @@ class TestPostgresBroker:
         mock_conn.__aexit__ = AsyncMock(return_value=None)
 
         mock_pool = AsyncMock()
-        mock_pool.acquire.return_value = mock_conn
+        mock_pool.acquire = Mock(return_value=mock_conn)
         broker._pool = mock_pool
 
         schema_content = "CREATE TABLE test;"
@@ -259,7 +259,7 @@ class TestPostgresBroker:
         mock_conn.__aexit__ = AsyncMock(return_value=None)
 
         mock_pool = AsyncMock()
-        mock_pool.acquire.return_value = mock_conn
+        mock_pool.acquire = Mock(return_value=mock_conn)
         mock_pool.get_size = MagicMock(return_value=5)
         mock_pool.get_idle_size = MagicMock(return_value=3)
         broker._pool = mock_pool

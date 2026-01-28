@@ -3,7 +3,7 @@ Tests for the Queue implementation.
 """
 
 import pytest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 from postgres_messaging.queue import PostgresQueue, create_queue_if_not_exists, list_queues
 from postgres_messaging.exceptions import QueueNotFoundError
@@ -173,14 +173,14 @@ class TestPostgresQueue:
         mock_conn = AsyncMock()
         mock_transaction = AsyncMock()
 
-        mock_conn.transaction.return_value = mock_transaction
+        mock_conn.transaction = Mock(return_value=mock_transaction)
         mock_conn.execute = AsyncMock(return_value="DELETE 1")
         mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
         mock_conn.__aexit__ = AsyncMock(return_value=None)
         mock_transaction.__aenter__ = AsyncMock(return_value=mock_transaction)
         mock_transaction.__aexit__ = AsyncMock(return_value=None)
 
-        mock_pool.acquire.return_value = mock_conn
+        mock_pool.acquire = Mock(return_value=mock_conn)
 
         queue = PostgresQueue(mock_pool, "test_queue")
         deleted = await queue.delete()
@@ -193,14 +193,14 @@ class TestPostgresQueue:
         mock_conn = AsyncMock()
         mock_transaction = AsyncMock()
 
-        mock_conn.transaction.return_value = mock_transaction
+        mock_conn.transaction = Mock(return_value=mock_transaction)
         mock_conn.execute = AsyncMock(return_value="DELETE 0")
         mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
         mock_conn.__aexit__ = AsyncMock(return_value=None)
         mock_transaction.__aenter__ = AsyncMock(return_value=mock_transaction)
         mock_transaction.__aexit__ = AsyncMock(return_value=None)
 
-        mock_pool.acquire.return_value = mock_conn
+        mock_pool.acquire = Mock(return_value=mock_conn)
 
         queue = PostgresQueue(mock_pool, "nonexistent")
         deleted = await queue.delete()
