@@ -30,6 +30,9 @@ from .exceptions import (
     SerializationError,
     TransactionError,
 )
+from .producer import PostgresProducer
+from .consumer import PostgresConsumer, with_retry, filter_messages
+from .queue import PostgresQueue, create_queue_if_not_exists, list_queues
 
 __version__ = "0.1.0"
 
@@ -56,4 +59,13 @@ __all__ = [
     "MessageProcessingError",
     "SerializationError",
     "TransactionError",
+    # Implementations
+    "PostgresProducer",
+    "PostgresConsumer",
+    "PostgresQueue",
+    # Utilities
+    "with_retry",
+    "filter_messages",
+    "create_queue_if_not_exists",
+    "list_queues",
 ]
