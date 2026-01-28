@@ -14,10 +14,17 @@ YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m' # No Color
 
-# Check if pytest is installed
-if ! command -v pytest &> /dev/null; then
-    echo -e "${RED}Error: pytest is not installed${NC}"
-    echo "Install with: pip install -e \".[dev]\""
+# Check if poetry is installed
+if ! command -v poetry &> /dev/null; then
+    echo -e "${RED}Error: poetry is not installed${NC}"
+    echo "Install with: asdf install"
+    exit 1
+fi
+
+# Check if dependencies are installed
+if ! poetry run python -c "import pytest" &> /dev/null; then
+    echo -e "${RED}Error: Dependencies not installed${NC}"
+    echo "Install with: poetry install"
     exit 1
 fi
 
@@ -25,35 +32,35 @@ fi
 case "${1:-all}" in
     "unit")
         echo -e "${YELLOW}Running unit tests...${NC}"
-        pytest tests/ -v -m "not integration"
+        poetry run pytest tests/ -v -m "not integration"
         ;;
     "integration")
         echo -e "${YELLOW}Running integration tests...${NC}"
-        pytest tests/ -v -m "integration"
+        poetry run pytest tests/ -v -m "integration"
         ;;
     "coverage")
         echo -e "${YELLOW}Running tests with coverage...${NC}"
-        pytest tests/ --cov=. --cov-report=term-missing --cov-report=html
+        poetry run pytest tests/ --cov=postgres_messaging --cov-report=term-missing --cov-report=html
         echo ""
         echo -e "${GREEN}Coverage report generated in htmlcov/index.html${NC}"
         ;;
     "fast")
         echo -e "${YELLOW}Running fast unit tests only...${NC}"
-        pytest tests/ -v -m "not slow and not integration"
+        poetry run pytest tests/ -v -m "not slow and not integration"
         ;;
     "watch")
         echo -e "${YELLOW}Running tests in watch mode...${NC}"
-        if command -v pytest-watch &> /dev/null; then
-            pytest-watch tests/
+        if poetry run python -c "import pytest_watch" &> /dev/null; then
+            poetry run pytest-watch tests/
         else
             echo -e "${RED}pytest-watch not installed${NC}"
-            echo "Install with: pip install pytest-watch"
+            echo "Install with: poetry add --group dev pytest-watch"
             exit 1
         fi
         ;;
     "all"|*)
         echo -e "${YELLOW}Running all tests...${NC}"
-        pytest tests/ -v
+        poetry run pytest tests/ -v
         ;;
 esac
 

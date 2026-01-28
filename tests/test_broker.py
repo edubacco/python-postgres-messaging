@@ -397,7 +397,7 @@ class TestCreateBrokerFromUrl:
         """Test creating broker from PostgreSQL URL."""
         url = "postgresql://user:pass@localhost:5432/testdb"
 
-        with patch('broker.PostgresBroker') as MockBroker:
+        with patch('postgres_messaging.broker.PostgresBroker') as MockBroker:
             mock_broker = AsyncMock()
             mock_broker.connect = AsyncMock()
             MockBroker.return_value = mock_broker
@@ -412,7 +412,7 @@ class TestCreateBrokerFromUrl:
         """Test creating broker with custom options."""
         url = "postgresql://user:pass@localhost:5432/testdb"
 
-        with patch('broker.PostgresBroker') as MockBroker:
+        with patch('postgres_messaging.broker.PostgresBroker') as MockBroker:
             mock_broker = AsyncMock()
             mock_broker.connect = AsyncMock()
             MockBroker.return_value = mock_broker
@@ -441,7 +441,7 @@ class TestCreateBrokerFromUrl:
         """Test URL components are parsed correctly."""
         url = "postgresql://myuser:mypass@dbhost:5433/mydb"
 
-        with patch('broker.PostgresBroker') as MockBroker:
+        with patch('postgres_messaging.broker.PostgresBroker') as MockBroker:
             mock_broker = AsyncMock()
             mock_broker.connect = AsyncMock()
             MockBroker.return_value = mock_broker

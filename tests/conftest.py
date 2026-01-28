@@ -11,8 +11,8 @@ from uuid import uuid4
 import pytest
 import asyncpg
 
-from config import DatabaseConfig, QueueConfig, BrokerConfig
-from interfaces import Message, MessageStatus
+from postgres_messaging.config import DatabaseConfig, QueueConfig, BrokerConfig
+from postgres_messaging.interfaces import Message, MessageStatus
 
 
 @pytest.fixture
