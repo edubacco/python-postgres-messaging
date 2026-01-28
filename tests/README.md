@@ -170,44 +170,6 @@ Current test coverage by component:
 - **Queue**: ~95% - All operations tested
 - **Broker**: ~90% - Lifecycle and factories tested
 
-## Continuous Integration
-
-To run tests in CI/CD:
-
-```yaml
-# Example GitHub Actions workflow
-name: Tests
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: secret
-          POSTGRES_DB: messaging_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-    steps:
-      - uses: actions/checkout@v3
-      - uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
-      - run: pip install -r requirements.txt
-      - run: pytest --cov=. --cov-report=xml
-      - uses: codecov/codecov-action@v3
-```
-
 ## Best Practices
 
 1. **Test Naming**: Use descriptive names that explain what is being tested
@@ -288,10 +250,10 @@ pytest
 
 ### Async Warnings
 
-If you see warnings about async, ensure `pytest-asyncio` is installed:
+If you see warnings about async, ensure dev dependencies are installed:
 
 ```bash
-pip install pytest-asyncio
+pip install -e ".[dev]"
 ```
 
 ## Resources

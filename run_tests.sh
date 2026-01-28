@@ -17,7 +17,7 @@ NC='\033[0m' # No Color
 # Check if pytest is installed
 if ! command -v pytest &> /dev/null; then
     echo -e "${RED}Error: pytest is not installed${NC}"
-    echo "Install with: pip install pytest pytest-asyncio"
+    echo "Install with: pip install -e \".[dev]\""
     exit 1
 fi
 

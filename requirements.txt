@@ -1,6 +1,0 @@
-# Core dependencies
-asyncpg>=0.29.0
-
-# Optional dependencies for development
-pytest>=7.4.0
-pytest-asyncio>=0.21.0

@@ -7,7 +7,7 @@ name = "postgres-messaging"
 version = "0.1.0"
 description = "A simple, typed Python messaging library using PostgreSQL"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 authors = [
     { name = "Your Name", email = "your.email@example.com" }
 ]
@@ -15,8 +15,7 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Libraries",
     "Typing :: Typed",
 ]
@@ -42,7 +41,7 @@ Repository = "https://github.com/yourusername/postgres-messaging"
 packages = ["postgres_messaging"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.14"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
@@ -54,9 +53,9 @@ testpaths = ["tests"]
 
 [tool.black]
 line-length = 88
-target-version = ["py311"]
+target-version = ["py314"]
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "py314"
 select = ["E", "F", "I", "N", "W", "UP"]

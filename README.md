@@ -51,7 +51,7 @@ class Broker(Protocol):
 ### Installation
 
 ```bash
-pip install -r requirements.txt
+pip install -e .
 ```
 
 See [SETUP.md](SETUP.md) for detailed setup instructions.
@@ -131,7 +131,7 @@ async with broker.transaction() as tx:
 ├── SETUP.md               # Setup guide
 ├── examples.py            # Usage examples
 ├── example_complete.py    # End-to-end example
-├── requirements.txt       # Dependencies
+├── .tool-versions         # Python version (asdf)
 └── pyproject.toml         # Package configuration
 ```
 
@@ -252,7 +252,7 @@ Optional enhancements:
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.14+ (use asdf: `asdf install`)
 - PostgreSQL 14+
 - asyncpg (async PostgreSQL driver)
 

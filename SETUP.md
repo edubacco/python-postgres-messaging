@@ -4,22 +4,35 @@ This guide will help you set up and run the PostgreSQL messaging library.
 
 ## Prerequisites
 
-- Python 3.11 or higher
+- Python 3.14 or higher (managed via asdf)
 - PostgreSQL 14 or higher
 - pip or uv for package management
 
 ## Installation
 
-### 1. Install Dependencies
+### 1. Install Python via asdf
 
 ```bash
-pip install -r requirements.txt
+# Install asdf if not already installed
+# See: https://asdf-vm.com/guide/getting-started.html
+
+# Install Python plugin
+asdf plugin add python
+
+# Install Python version specified in .tool-versions
+asdf install
+```
+
+### 2. Install Dependencies
+
+```bash
+pip install -e .
 ```
 
 Or if using uv:
 
 ```bash
-uv pip install -r requirements.txt
+uv pip install -e .
 ```
 
 ### 2. Setup PostgreSQL
@@ -196,6 +209,12 @@ psql -U postgres -d messaging -f schema.sql
 
 ```bash
 pip install -e ".[dev]"
+```
+
+Or:
+
+```bash
+uv pip install -e ".[dev]"
 ```
 
 ### Run Type Checking
