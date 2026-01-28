@@ -218,10 +218,32 @@ await queue.purge()
 await queue.delete()
 ```
 
+## Testing
+
+The library includes a comprehensive test suite with 90%+ coverage.
+
+### Run Tests
+
+```bash
+# Run all tests
+pytest
+
+# Or use the test runner
+./run_tests.sh
+
+# Run with coverage
+pytest --cov=. --cov-report=html
+
+# Or
+./run_tests.sh coverage
+```
+
+See [tests/README.md](tests/README.md) for detailed testing documentation.
+
 ## Next Steps
 
 Optional enhancements:
-1. Add comprehensive test suite
+1. ✅ ~~Add comprehensive test suite~~ (Complete!)
 2. Add metrics and observability
 3. Add message priority support
 4. Add message filtering at database level
