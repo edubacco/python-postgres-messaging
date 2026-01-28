@@ -33,6 +33,12 @@ from .exceptions import (
 from .producer import PostgresProducer
 from .consumer import PostgresConsumer, with_retry, filter_messages
 from .queue import PostgresQueue, create_queue_if_not_exists, list_queues
+from .broker import (
+    PostgresBroker,
+    PostgresTransaction,
+    create_broker,
+    create_broker_from_url,
+)
 
 __version__ = "0.1.0"
 
@@ -63,9 +69,14 @@ __all__ = [
     "PostgresProducer",
     "PostgresConsumer",
     "PostgresQueue",
+    "PostgresBroker",
+    "PostgresTransaction",
     # Utilities
     "with_retry",
     "filter_messages",
     "create_queue_if_not_exists",
     "list_queues",
+    # Factory functions
+    "create_broker",
+    "create_broker_from_url",
 ]

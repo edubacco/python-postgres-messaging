@@ -48,59 +48,91 @@ class Broker(Protocol):
 
 ## Quick Start
 
+### Installation
+
+```bash
+pip install -r requirements.txt
+```
+
+See [SETUP.md](SETUP.md) for detailed setup instructions.
+
+### Basic Usage
+
 ```python
+import asyncio
+from broker import create_broker_from_url
 from interfaces import Message
-from config import DatabaseConfig, BrokerConfig
 
-# Configure
-config = BrokerConfig(
-    database=DatabaseConfig(
-        host="localhost",
-        database="messaging",
-        user="postgres",
-        password="secret"
+async def main():
+    # Connect to database
+    broker = await create_broker_from_url(
+        "postgresql://postgres:secret@localhost:5432/messaging"
     )
-)
 
-# Connect
-broker = create_broker(config)
-await broker.connect()
+    # Initialize schema (idempotent)
+    await broker.initialize_schema()
 
-# Create queue
-await broker.create_queue("tasks")
+    # Create queue
+    await broker.create_queue("tasks")
 
-# Produce
-producer = broker.producer()
-msg = await producer.send(
-    queue="tasks",
-    payload={"action": "process", "data": 42}
-)
+    # Send message
+    producer = broker.producer()
+    msg = await producer.send(
+        queue="tasks",
+        payload={"action": "process", "data": 42}
+    )
+    print(f"Sent message: {msg.id}")
 
-# Consume
-async def handle_task(message: Message) -> None:
-    print(f"Processing: {message.payload}")
+    # Consume messages
+    async def handle_task(message: Message) -> None:
+        print(f"Processing: {message.payload}")
+        # Do work here...
 
-consumer = broker.consumer()
-await consumer.consume(queue="tasks", handler=handle_task)
+    consumer = broker.consumer()
+    await consumer.consume(
+        queue="tasks",
+        handler=handle_task,
+        prefetch=5  # Process up to 5 messages concurrently
+    )
+
+asyncio.run(main())
+```
+
+### Using Transactions
+
+```python
+# All messages sent atomically
+async with broker.transaction() as tx:
+    producer = tx.producer()
+
+    await producer.send(queue="orders", payload={...})
+    await producer.send(queue="emails", payload={...})
+    await producer.send(queue="inventory", payload={...})
+
+    # If exception occurs, all messages are rolled back
 ```
 
 ## Project Structure
 
 ```
 .
-├── interfaces.py       # Core Protocol definitions
-├── config.py          # Configuration types
-├── exceptions.py      # Exception hierarchy
-├── ARCHITECTURE.md    # Detailed design docs
-└── README.md          # This file
-
-# To be implemented:
-├── broker.py          # Broker implementation
-├── producer.py        # Producer implementation
-├── consumer.py        # Consumer implementation
-├── queue.py           # Queue implementation
-├── transaction.py     # Transaction implementation
-└── schema.sql         # Database schema
+├── __init__.py            # Package exports
+├── interfaces.py          # Core Protocol definitions
+├── config.py              # Configuration types
+├── exceptions.py          # Exception hierarchy
+├── broker.py              # Broker implementation ✓
+├── producer.py            # Producer implementation ✓
+├── consumer.py            # Consumer implementation ✓
+├── queue.py               # Queue implementation ✓
+├── serialization.py       # Message serialization ✓
+├── schema.sql             # Database schema ✓
+├── ARCHITECTURE.md        # Detailed design docs
+├── README.md              # This file
+├── SETUP.md               # Setup guide
+├── examples.py            # Usage examples
+├── example_complete.py    # End-to-end example
+├── requirements.txt       # Dependencies
+└── pyproject.toml         # Package configuration
 ```
 
 ## Design Principles
@@ -112,21 +144,89 @@ await consumer.consume(queue="tasks", handler=handle_task)
 5. **Functional**: Pure functions and minimal side effects
 6. **No Polling**: LISTEN/NOTIFY for real-time message delivery
 
+## Features Implemented
+
+✅ **Complete Implementation**:
+- Typed interfaces using Protocol classes
+- PostgreSQL broker with connection pooling
+- Producer for sending messages (single and batch)
+- Consumer with LISTEN/NOTIFY for real-time delivery
+- Queue management and statistics
+- Transaction support for atomic operations
+- Automatic retry with exponential backoff
+- Delayed message delivery
+- Dead letter queue support
+- Graceful shutdown
+- Database schema with functions and triggers
+
+## Examples
+
+See the `examples.py` and `example_complete.py` files for comprehensive usage examples including:
+
+- Basic producer/consumer
+- Message filtering
+- Retry logic with `@with_retry` decorator
+- Delayed messages
+- Transactional sends
+- Queue management
+- Graceful shutdown
+
+## API Reference
+
+### Broker
+
+```python
+broker = create_broker(config)
+await broker.connect()
+await broker.initialize_schema()
+
+producer = broker.producer()
+consumer = broker.consumer()
+queue = broker.queue("name")
+await broker.create_queue("name")
+```
+
+### Producer
+
+```python
+# Send single message
+msg = await producer.send(queue="tasks", payload={...})
+
+# Send with delay
+msg = await producer.send(queue="tasks", payload={...}, delay_seconds=60)
+
+# Send batch
+msgs = await producer.send_batch(queue="tasks", payloads=[{...}, {...}])
+```
+
+### Consumer
+
+```python
+async def handler(message: Message) -> None:
+    print(message.payload)
+
+await consumer.consume(queue="tasks", handler=handler, prefetch=5)
+await consumer.stop()  # Graceful shutdown
+```
+
+### Queue
+
+```python
+size = await queue.size()
+stats = await queue.stats()
+await queue.purge()
+await queue.delete()
+```
+
 ## Next Steps
 
-This initial setup provides:
-- Clear interface definitions (interfaces.py)
-- Configuration types (config.py)
-- Exception hierarchy (exceptions.py)
-- Architectural documentation (ARCHITECTURE.md)
-
-To complete the implementation:
-1. Implement the Broker class
-2. Implement Producer and Consumer
-3. Create database schema and migrations
-4. Add tests for each component
-5. Add metrics and observability
-6. Write usage examples
+Optional enhancements:
+1. Add comprehensive test suite
+2. Add metrics and observability
+3. Add message priority support
+4. Add message filtering at database level
+5. Add compression for large payloads
+6. Add partitioning for high scale
 
 ## Requirements
 
