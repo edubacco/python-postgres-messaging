@@ -2,16 +2,16 @@
 Tests for the Producer implementation.
 """
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock
 from datetime import datetime
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import asyncpg
+import pytest
 
-from postgres_messaging.producer import PostgresProducer, _row_to_message
+from postgres_messaging.exceptions import QueueNotFoundError, SerializationError
 from postgres_messaging.interfaces import Message, MessageStatus
-from postgres_messaging.exceptions import SerializationError, QueueNotFoundError
+from postgres_messaging.producer import PostgresProducer, _row_to_message
 
 
 class TestPostgresProducer:
@@ -26,10 +26,7 @@ class TestPostgresProducer:
         producer = PostgresProducer(mock_pool)
 
         # Send message
-        result = await producer.send(
-            queue="test_queue",
-            payload={"action": "test", "data": 42}
-        )
+        result = await producer.send(queue="test_queue", payload={"action": "test", "data": 42})
 
         # Verify result
         assert isinstance(result, Message)
@@ -50,9 +47,7 @@ class TestPostgresProducer:
         producer = PostgresProducer(mock_pool)
 
         result = await producer.send(
-            queue="test_queue",
-            payload={"action": "test"},
-            delay_seconds=300
+            queue="test_queue", payload={"action": "test"}, delay_seconds=300
         )
 
         assert isinstance(result, Message)
@@ -66,10 +61,7 @@ class TestPostgresProducer:
         pool = AsyncMock()
         producer = PostgresProducer(pool, connection=mock_connection)
 
-        result = await producer.send(
-            queue="test_queue",
-            payload={"action": "test"}
-        )
+        result = await producer.send(queue="test_queue", payload={"action": "test"})
 
         assert isinstance(result, Message)
         # Should use connection, not pool
@@ -83,10 +75,7 @@ class TestPostgresProducer:
 
         # Non-serializable payload
         with pytest.raises(SerializationError, match="Cannot serialize payload"):
-            await producer.send(
-                queue="test_queue",
-                payload={"func": lambda x: x}
-            )
+            await producer.send(queue="test_queue", payload={"func": lambda x: x})
 
     @pytest.mark.asyncio
     async def test_send_message_queue_not_found(self, mock_pool):
@@ -98,10 +87,7 @@ class TestPostgresProducer:
         producer = PostgresProducer(mock_pool)
 
         with pytest.raises(QueueNotFoundError, match="does not exist"):
-            await producer.send(
-                queue="nonexistent",
-                payload={"action": "test"}
-            )
+            await producer.send(queue="nonexistent", payload={"action": "test"})
 
     @pytest.mark.asyncio
     async def test_send_message_database_error(self, mock_pool):
@@ -111,33 +97,25 @@ class TestPostgresProducer:
         producer = PostgresProducer(mock_pool)
 
         with pytest.raises(RuntimeError, match="Failed to insert message"):
-            await producer.send(
-                queue="test_queue",
-                payload={"action": "test"}
-            )
+            await producer.send(queue="test_queue", payload={"action": "test"})
 
     @pytest.mark.asyncio
     async def test_send_batch_success(self, mock_pool, sample_message_dict):
         """Test sending batch of messages."""
         # Return multiple rows
-        mock_pool.fetch = AsyncMock(return_value=[
-            sample_message_dict,
-            {**sample_message_dict, 'id': uuid4()},
-            {**sample_message_dict, 'id': uuid4()}
-        ])
+        mock_pool.fetch = AsyncMock(
+            return_value=[
+                sample_message_dict,
+                {**sample_message_dict, "id": uuid4()},
+                {**sample_message_dict, "id": uuid4()},
+            ]
+        )
 
         producer = PostgresProducer(mock_pool)
 
-        payloads = [
-            {"action": "test1"},
-            {"action": "test2"},
-            {"action": "test3"}
-        ]
+        payloads = [{"action": "test1"}, {"action": "test2"}, {"action": "test3"}]
 
-        results = await producer.send_batch(
-            queue="test_queue",
-            payloads=payloads
-        )
+        results = await producer.send_batch(queue="test_queue", payloads=payloads)
 
         assert len(results) == 3
         assert all(isinstance(msg, Message) for msg in results)
@@ -148,10 +126,7 @@ class TestPostgresProducer:
         """Test sending empty batch returns empty list."""
         producer = PostgresProducer(mock_pool)
 
-        results = await producer.send_batch(
-            queue="test_queue",
-            payloads=[]
-        )
+        results = await producer.send_batch(queue="test_queue", payloads=[])
 
         assert results == []
         mock_pool.fetch.assert_not_called()
@@ -167,10 +142,7 @@ class TestPostgresProducer:
         ]
 
         with pytest.raises(SerializationError, match="Cannot serialize payload"):
-            await producer.send_batch(
-                queue="test_queue",
-                payloads=payloads
-            )
+            await producer.send_batch(queue="test_queue", payloads=payloads)
 
     @pytest.mark.asyncio
     async def test_send_batch_queue_not_found(self, mock_pool):
@@ -182,10 +154,7 @@ class TestPostgresProducer:
         producer = PostgresProducer(mock_pool)
 
         with pytest.raises(QueueNotFoundError):
-            await producer.send_batch(
-                queue="nonexistent",
-                payloads=[{"action": "test"}]
-            )
+            await producer.send_batch(queue="nonexistent", payloads=[{"action": "test"}])
 
 
 class TestRowToMessage:
@@ -194,20 +163,20 @@ class TestRowToMessage:
     def test_row_to_message_conversion(self):
         """Test converting database row to Message."""
         row = {
-            'id': uuid4(),
-            'queue': 'test_queue',
-            'payload': {'action': 'test', 'data': 42},
-            'status': 'pending',
-            'attempt': 0,
-            'created_at': datetime.now(),
-            'error': None
+            "id": uuid4(),
+            "queue": "test_queue",
+            "payload": {"action": "test", "data": 42},
+            "status": "pending",
+            "attempt": 0,
+            "created_at": datetime.now(),
+            "error": None,
         }
 
         message = _row_to_message(row)
 
         assert isinstance(message, Message)
-        assert message.queue == 'test_queue'
-        assert message.payload == {'action': 'test', 'data': 42}
+        assert message.queue == "test_queue"
+        assert message.payload == {"action": "test", "data": 42}
         assert message.status == MessageStatus.PENDING
         assert message.attempt == 0
         assert message.error is None
@@ -215,32 +184,32 @@ class TestRowToMessage:
     def test_row_to_message_with_error(self):
         """Test converting row with error message."""
         row = {
-            'id': uuid4(),
-            'queue': 'test_queue',
-            'payload': {'action': 'test'},
-            'status': 'failed',
-            'attempt': 3,
-            'created_at': datetime.now(),
-            'error': 'Something went wrong'
+            "id": uuid4(),
+            "queue": "test_queue",
+            "payload": {"action": "test"},
+            "status": "failed",
+            "attempt": 3,
+            "created_at": datetime.now(),
+            "error": "Something went wrong",
         }
 
         message = _row_to_message(row)
 
         assert message.status == MessageStatus.FAILED
         assert message.attempt == 3
-        assert message.error == 'Something went wrong'
+        assert message.error == "Something went wrong"
 
     def test_row_to_message_with_string_id(self):
         """Test converting row with string UUID."""
         message_id = "123e4567-e89b-12d3-a456-426614174000"
         row = {
-            'id': message_id,
-            'queue': 'test_queue',
-            'payload': {'action': 'test'},
-            'status': 'pending',
-            'attempt': 0,
-            'created_at': datetime.now(),
-            'error': None
+            "id": message_id,
+            "queue": "test_queue",
+            "payload": {"action": "test"},
+            "status": "pending",
+            "attempt": 0,
+            "created_at": datetime.now(),
+            "error": None,
         }
 
         message = _row_to_message(row)

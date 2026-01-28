@@ -232,11 +232,22 @@ Or use the test script:
 ./run_tests.sh
 ```
 
-### Format Code
+### Format and Lint Code
 
 ```bash
-poetry run black postgres_messaging
-poetry run ruff check postgres_messaging
+# Auto-format and auto-fix issues
+./scripts/format.sh
+
+# Or manually:
+poetry run ruff format .
+poetry run ruff check --fix .
+
+# Check without fixing
+./scripts/lint.sh
+
+# Or manually:
+poetry run ruff check .
+poetry run mypy postgres_messaging
 ```
 
 ### Add New Dependencies

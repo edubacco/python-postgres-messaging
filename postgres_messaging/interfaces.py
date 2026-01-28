@@ -5,19 +5,22 @@ This module defines the architectural contracts using Protocol classes
 to keep the design flexible and testable.
 """
 
-from typing import Protocol, Any, Callable, Awaitable, TypeVar, Generic
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
 from enum import Enum
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
+if TYPE_CHECKING:
+    from datetime import datetime
 
 # Type variables for generic types
-T = TypeVar('T')
-TMessage = TypeVar('TMessage', bound='Message')
+T = TypeVar("T")
+TMessage = TypeVar("TMessage", bound="Message")
 
 
 class MessageStatus(Enum):
     """Message lifecycle states."""
+
     PENDING = "pending"
     PROCESSING = "processing"
     COMPLETED = "completed"
@@ -39,6 +42,7 @@ class Message:
         attempt: Number of processing attempts
         error: Error message if failed
     """
+
     id: str | None
     queue: str
     payload: dict[str, Any]
@@ -81,13 +85,7 @@ class Producer(Protocol):
     Producers send messages to queues with transactional guarantees.
     """
 
-    async def send(
-        self,
-        queue: str,
-        payload: dict[str, Any],
-        *,
-        delay_seconds: int = 0
-    ) -> Message:
+    async def send(self, queue: str, payload: dict[str, Any], *, delay_seconds: int = 0) -> Message:
         """
         Send a message to a queue.
 
@@ -101,11 +99,7 @@ class Producer(Protocol):
         """
         ...
 
-    async def send_batch(
-        self,
-        queue: str,
-        payloads: list[dict[str, Any]]
-    ) -> list[Message]:
+    async def send_batch(self, queue: str, payloads: list[dict[str, Any]]) -> list[Message]:
         """
         Send multiple messages atomically.
 
@@ -133,7 +127,7 @@ class Consumer(Protocol):
         handler: MessageHandler,
         *,
         prefetch: int = 1,
-        visibility_timeout: int = 30
+        visibility_timeout: int = 30,
     ) -> None:
         """
         Start consuming messages from a queue.
@@ -192,11 +186,13 @@ class Transaction(Protocol):
     ACID guarantees.
     """
 
-    async def __aenter__(self) -> 'Transaction':
+    async def __aenter__(self) -> Transaction:
         """Start transaction."""
         ...
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: object
+    ) -> None:
         """Commit or rollback transaction."""
         ...
 

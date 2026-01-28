@@ -224,24 +224,36 @@ await queue.purge()
 await queue.delete()
 ```
 
-## Testing
+## Testing & Code Quality
 
-The library includes a comprehensive test suite with 90%+ coverage.
+The library includes a comprehensive test suite with 90%+ coverage and strict code quality checks.
 
 ### Run Tests
 
 ```bash
 # Run all tests
-pytest
-
-# Or use the test runner
 ./run_tests.sh
 
-# Run with coverage
-pytest --cov=. --cov-report=html
+# Or directly with poetry
+poetry run pytest
 
-# Or
+# Run with coverage
 ./run_tests.sh coverage
+```
+
+### Code Quality
+
+```bash
+# Run all quality checks (linting + type checking)
+./scripts/lint.sh
+
+# Auto-format and auto-fix issues
+./scripts/format.sh
+
+# Or run individual tools:
+poetry run ruff check .           # Linting
+poetry run ruff format .          # Formatting
+poetry run mypy postgres_messaging # Type checking
 ```
 
 See [tests/README.md](tests/README.md) for detailed testing documentation.

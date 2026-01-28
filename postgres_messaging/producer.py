@@ -2,14 +2,14 @@
 Producer implementation for sending messages to queues.
 """
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
-from datetime import datetime, timedelta
 from uuid import UUID
 
 import asyncpg
 
+from .exceptions import QueueNotFoundError, SerializationError
 from .interfaces import Message, MessageStatus
-from .exceptions import SerializationError, QueueNotFoundError
 from .serialization import serialize_payload
 
 
@@ -20,12 +20,7 @@ class PostgresProducer:
     Sends messages to queues with transactional guarantees.
     """
 
-    def __init__(
-        self,
-        pool: asyncpg.Pool,
-        *,
-        connection: asyncpg.Connection | None = None
-    ):
+    def __init__(self, pool: asyncpg.Pool, *, connection: asyncpg.Connection | None = None):
         """
         Initialize producer.
 
@@ -36,13 +31,7 @@ class PostgresProducer:
         self._pool = pool
         self._connection = connection
 
-    async def send(
-        self,
-        queue: str,
-        payload: dict[str, Any],
-        *,
-        delay_seconds: int = 0
-    ) -> Message:
+    async def send(self, queue: str, payload: dict[str, Any], *, delay_seconds: int = 0) -> Message:
         """
         Send a message to a queue.
 
@@ -63,7 +52,7 @@ class PostgresProducer:
         except (TypeError, ValueError) as e:
             raise SerializationError(f"Cannot serialize payload: {e}") from e
 
-        available_at = datetime.now()
+        available_at = datetime.now(UTC)
         if delay_seconds > 0:
             available_at += timedelta(seconds=delay_seconds)
 
@@ -77,11 +66,7 @@ class PostgresProducer:
 
         try:
             row = await conn.fetchrow(
-                query,
-                queue,
-                serialized_payload,
-                MessageStatus.PENDING.value,
-                available_at
+                query, queue, serialized_payload, MessageStatus.PENDING.value, available_at
             )
         except asyncpg.exceptions.ForeignKeyViolationError as e:
             raise QueueNotFoundError(f"Queue '{queue}' does not exist") from e
@@ -91,11 +76,7 @@ class PostgresProducer:
 
         return _row_to_message(row)
 
-    async def send_batch(
-        self,
-        queue: str,
-        payloads: list[dict[str, Any]]
-    ) -> list[Message]:
+    async def send_batch(self, queue: str, payloads: list[dict[str, Any]]) -> list[Message]:
         """
         Send multiple messages atomically.
 
@@ -128,12 +109,7 @@ class PostgresProducer:
         conn = self._connection or self._pool
 
         try:
-            rows = await conn.fetch(
-                query,
-                queue,
-                serialized_payloads,
-                MessageStatus.PENDING.value
-            )
+            rows = await conn.fetch(query, queue, serialized_payloads, MessageStatus.PENDING.value)
         except asyncpg.exceptions.ForeignKeyViolationError as e:
             raise QueueNotFoundError(f"Queue '{queue}' does not exist") from e
 
@@ -151,11 +127,11 @@ def _row_to_message(row: asyncpg.Record) -> Message:
         Immutable Message instance
     """
     return Message(
-        id=str(row['id']) if isinstance(row['id'], UUID) else row['id'],
-        queue=row['queue'],
-        payload=dict(row['payload']),
-        status=MessageStatus(row['status']),
-        attempt=row['attempt'],
-        created_at=row['created_at'],
-        error=row.get('error')
+        id=str(row["id"]) if isinstance(row["id"], UUID) else row["id"],
+        queue=row["queue"],
+        payload=dict(row["payload"]),
+        status=MessageStatus(row["status"]),
+        attempt=row["attempt"],
+        created_at=row["created_at"],
+        error=row.get("error"),
     )

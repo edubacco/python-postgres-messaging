@@ -20,6 +20,7 @@ class DatabaseConfig:
         pool_size: Connection pool size
         pool_timeout: Connection timeout in seconds
     """
+
     host: str
     port: int
     database: str
@@ -29,10 +30,10 @@ class DatabaseConfig:
     pool_timeout: int = 30
 
     @classmethod
-    def from_url(cls, url: str) -> 'DatabaseConfig':
+    def from_url(cls, url: str) -> DatabaseConfig:
         """Create configuration from PostgreSQL URL."""
         # Implementation would parse postgresql://user:pass@host:port/db
-        raise NotImplementedError()
+        raise NotImplementedError
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class QueueConfig:
         visibility_timeout: Default visibility timeout in seconds
         dead_letter_queue: Optional dead letter queue name
     """
+
     max_retries: int = 3
     retry_backoff: Literal["linear", "exponential"] = "exponential"
     visibility_timeout: int = 30
@@ -62,6 +64,7 @@ class BrokerConfig:
         queue: Default queue behavior settings
         enable_metrics: Enable metrics collection
     """
+
     database: DatabaseConfig
     queue: QueueConfig = QueueConfig()
     enable_metrics: bool = False

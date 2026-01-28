@@ -3,15 +3,15 @@ Pytest configuration and fixtures for tests.
 """
 
 import asyncio
+from collections.abc import AsyncGenerator
 from datetime import datetime
-from typing import AsyncGenerator
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
-import pytest
 import asyncpg
+import pytest
 
-from postgres_messaging.config import DatabaseConfig, QueueConfig, BrokerConfig
+from postgres_messaging.config import BrokerConfig, DatabaseConfig, QueueConfig
 from postgres_messaging.interfaces import Message, MessageStatus
 
 
@@ -25,27 +25,20 @@ def database_config() -> DatabaseConfig:
         user="postgres",
         password="secret",
         pool_size=5,
-        pool_timeout=10
+        pool_timeout=10,
     )
 
 
 @pytest.fixture
 def queue_config() -> QueueConfig:
     """Create test queue configuration."""
-    return QueueConfig(
-        max_retries=3,
-        visibility_timeout=30,
-        retry_backoff="exponential"
-    )
+    return QueueConfig(max_retries=3, visibility_timeout=30, retry_backoff="exponential")
 
 
 @pytest.fixture
 def broker_config(database_config: DatabaseConfig, queue_config: QueueConfig) -> BrokerConfig:
     """Create test broker configuration."""
-    return BrokerConfig(
-        database=database_config,
-        queue=queue_config
-    )
+    return BrokerConfig(database=database_config, queue=queue_config)
 
 
 @pytest.fixture
@@ -87,7 +80,7 @@ def sample_message() -> Message:
         created_at=datetime.now(),
         status=MessageStatus.PENDING,
         attempt=0,
-        error=None
+        error=None,
     )
 
 
@@ -95,19 +88,19 @@ def sample_message() -> Message:
 def sample_message_dict() -> dict:
     """Create sample message as dict (database row format)."""
     return {
-        'id': uuid4(),
-        'queue': 'test_queue',
-        'payload': {"action": "test", "data": 42},
-        'status': 'pending',
-        'attempt': 0,
-        'created_at': datetime.now(),
-        'available_at': datetime.now(),
-        'error': None
+        "id": uuid4(),
+        "queue": "test_queue",
+        "payload": {"action": "test", "data": 42},
+        "status": "pending",
+        "attempt": 0,
+        "created_at": datetime.now(),
+        "available_at": datetime.now(),
+        "error": None,
     }
 
 
 @pytest.fixture
-async def mock_pool_context() -> AsyncGenerator[AsyncMock, None]:
+async def mock_pool_context() -> AsyncGenerator[AsyncMock]:
     """Create mock pool with context manager support."""
     pool = AsyncMock(spec=asyncpg.Pool)
     conn = AsyncMock(spec=asyncpg.Connection)

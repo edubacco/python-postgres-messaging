@@ -2,11 +2,12 @@
 Tests for the Queue implementation.
 """
 
-import pytest
 from unittest.mock import AsyncMock, Mock
 
-from postgres_messaging.queue import PostgresQueue, create_queue_if_not_exists, list_queues
+import pytest
+
 from postgres_messaging.exceptions import QueueNotFoundError
+from postgres_messaging.queue import PostgresQueue, create_queue_if_not_exists, list_queues
 
 
 class TestPostgresQueue:
@@ -93,43 +94,43 @@ class TestPostgresQueue:
     async def test_stats_returns_all_counts(self, mock_pool):
         """Test getting queue statistics."""
         mock_row = {
-            'pending_count': 5,
-            'processing_count': 2,
-            'failed_count': 1,
-            'completed_count': 100,
-            'dead_letter_count': 3
+            "pending_count": 5,
+            "processing_count": 2,
+            "failed_count": 1,
+            "completed_count": 100,
+            "dead_letter_count": 3,
         }
         mock_pool.fetchrow = AsyncMock(return_value=mock_row)
 
         queue = PostgresQueue(mock_pool, "test_queue")
         stats = await queue.stats()
 
-        assert stats['pending'] == 5
-        assert stats['processing'] == 2
-        assert stats['failed'] == 1
-        assert stats['completed'] == 100
-        assert stats['dead_letter'] == 3
+        assert stats["pending"] == 5
+        assert stats["processing"] == 2
+        assert stats["failed"] == 1
+        assert stats["completed"] == 100
+        assert stats["dead_letter"] == 3
 
     @pytest.mark.asyncio
     async def test_stats_handles_none_values(self, mock_pool):
         """Test stats handles None values from database."""
         mock_row = {
-            'pending_count': None,
-            'processing_count': 5,
-            'failed_count': None,
-            'completed_count': None,
-            'dead_letter_count': 0
+            "pending_count": None,
+            "processing_count": 5,
+            "failed_count": None,
+            "completed_count": None,
+            "dead_letter_count": 0,
         }
         mock_pool.fetchrow = AsyncMock(return_value=mock_row)
 
         queue = PostgresQueue(mock_pool, "test_queue")
         stats = await queue.stats()
 
-        assert stats['pending'] == 0
-        assert stats['processing'] == 5
-        assert stats['failed'] == 0
-        assert stats['completed'] == 0
-        assert stats['dead_letter'] == 0
+        assert stats["pending"] == 0
+        assert stats["processing"] == 5
+        assert stats["failed"] == 0
+        assert stats["completed"] == 0
+        assert stats["dead_letter"] == 0
 
     @pytest.mark.asyncio
     async def test_stats_handles_no_row(self, mock_pool):
@@ -140,11 +141,11 @@ class TestPostgresQueue:
         stats = await queue.stats()
 
         assert stats == {
-            'pending': 0,
-            'processing': 0,
-            'failed': 0,
-            'completed': 0,
-            'dead_letter': 0
+            "pending": 0,
+            "processing": 0,
+            "failed": 0,
+            "completed": 0,
+            "dead_letter": 0,
         }
 
     @pytest.mark.asyncio
@@ -228,11 +229,7 @@ class TestCreateQueueIfNotExists:
         mock_pool.execute = AsyncMock()
 
         queue = await create_queue_if_not_exists(
-            mock_pool,
-            "test_queue",
-            max_retries=5,
-            visibility_timeout=60,
-            dead_letter_queue="dlq"
+            mock_pool, "test_queue", max_retries=5, visibility_timeout=60, dead_letter_queue="dlq"
         )
 
         assert queue.name == "test_queue"
@@ -261,15 +258,13 @@ class TestListQueues:
     @pytest.mark.asyncio
     async def test_list_queues_returns_names(self, mock_pool):
         """Test listing all queues."""
-        mock_pool.fetch = AsyncMock(return_value=[
-            {'name': 'queue1'},
-            {'name': 'queue2'},
-            {'name': 'queue3'}
-        ])
+        mock_pool.fetch = AsyncMock(
+            return_value=[{"name": "queue1"}, {"name": "queue2"}, {"name": "queue3"}]
+        )
 
         queues = await list_queues(mock_pool)
 
-        assert queues == ['queue1', 'queue2', 'queue3']
+        assert queues == ["queue1", "queue2", "queue3"]
 
     @pytest.mark.asyncio
     async def test_list_queues_empty(self, mock_pool):
@@ -283,13 +278,11 @@ class TestListQueues:
     @pytest.mark.asyncio
     async def test_list_queues_ordered_by_creation(self, mock_pool):
         """Test queues are ordered by creation time."""
-        mock_pool.fetch = AsyncMock(return_value=[
-            {'name': 'newest'},
-            {'name': 'middle'},
-            {'name': 'oldest'}
-        ])
+        mock_pool.fetch = AsyncMock(
+            return_value=[{"name": "newest"}, {"name": "middle"}, {"name": "oldest"}]
+        )
 
         queues = await list_queues(mock_pool)
 
         # Should be in order returned by query (DESC by created_at)
-        assert queues == ['newest', 'middle', 'oldest']
+        assert queues == ["newest", "middle", "oldest"]

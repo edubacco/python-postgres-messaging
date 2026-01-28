@@ -3,17 +3,20 @@ Broker implementation for managing messaging infrastructure.
 """
 
 import logging
-from typing import Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlparse
 
 import asyncpg
 
-from .interfaces import Producer, Consumer, Queue, Transaction
-from .config import BrokerConfig
-from .producer import PostgresProducer
+from .config import BrokerConfig, DatabaseConfig, QueueConfig
 from .consumer import PostgresConsumer
+from .exceptions import MessagingConnectionError
+from .producer import PostgresProducer
 from .queue import PostgresQueue, create_queue_if_not_exists
-from .exceptions import ConnectionError as MessagingConnectionError
 
+if TYPE_CHECKING:
+    from .interfaces import Consumer, Producer, Queue, Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +56,7 @@ class PostgresBroker:
         db_config = self._config.database
 
         try:
-            logger.info(
-                f"Connecting to PostgreSQL at {db_config.host}:{db_config.port}"
-            )
+            logger.info(f"Connecting to PostgreSQL at {db_config.host}:{db_config.port}")
 
             self._pool = await asyncpg.create_pool(
                 host=db_config.host,
@@ -78,9 +79,7 @@ class PostgresBroker:
 
         except Exception as e:
             logger.error(f"Failed to connect to PostgreSQL: {e}")
-            raise MessagingConnectionError(
-                f"Cannot connect to PostgreSQL: {e}"
-            ) from e
+            raise MessagingConnectionError(f"Cannot connect to PostgreSQL: {e}") from e
 
     async def disconnect(self) -> None:
         """
@@ -114,8 +113,8 @@ class PostgresBroker:
         Raises:
             RuntimeError: If broker is not connected
         """
-        self._ensure_connected()
-        return PostgresProducer(self._pool)
+        pool = self._ensure_connected()
+        return PostgresProducer(pool)
 
     def consumer(self) -> Consumer:
         """
@@ -127,14 +126,13 @@ class PostgresBroker:
         Raises:
             RuntimeError: If broker is not connected
         """
-        self._ensure_connected()
-
+        pool = self._ensure_connected()
         queue_config = self._config.queue
 
         return PostgresConsumer(
-            self._pool,
+            pool,
             max_retries=queue_config.max_retries,
-            visibility_timeout=queue_config.visibility_timeout
+            visibility_timeout=queue_config.visibility_timeout,
         )
 
     def queue(self, name: str) -> Queue:
@@ -150,8 +148,8 @@ class PostgresBroker:
         Raises:
             RuntimeError: If broker is not connected
         """
-        self._ensure_connected()
-        return PostgresQueue(self._pool, name)
+        pool = self._ensure_connected()
+        return PostgresQueue(pool, name)
 
     async def create_queue(
         self,
@@ -159,7 +157,7 @@ class PostgresBroker:
         *,
         max_retries: int | None = None,
         visibility_timeout: int | None = None,
-        dead_letter_queue: str | None = None
+        dead_letter_queue: str | None = None,
     ) -> Queue:
         """
         Create a new queue if it doesn't exist.
@@ -176,16 +174,15 @@ class PostgresBroker:
         Raises:
             RuntimeError: If broker is not connected
         """
-        self._ensure_connected()
-
+        pool = self._ensure_connected()
         queue_config = self._config.queue
 
         return await create_queue_if_not_exists(
-            self._pool,
+            pool,
             name,
             max_retries=max_retries or queue_config.max_retries,
             visibility_timeout=visibility_timeout or queue_config.visibility_timeout,
-            dead_letter_queue=dead_letter_queue or queue_config.dead_letter_queue
+            dead_letter_queue=dead_letter_queue or queue_config.dead_letter_queue,
         )
 
     def transaction(self) -> Transaction:
@@ -205,8 +202,8 @@ class PostgresBroker:
                 await producer.send(queue="emails", payload={...})
                 # Both sends are atomic
         """
-        self._ensure_connected()
-        return PostgresTransaction(self._pool, self._config)
+        pool = self._ensure_connected()
+        return PostgresTransaction(pool, self._config)
 
     async def initialize_schema(self) -> None:
         """
@@ -218,20 +215,14 @@ class PostgresBroker:
         Raises:
             RuntimeError: If broker is not connected
         """
-        self._ensure_connected()
+        pool = self._ensure_connected()
 
         logger.info("Initializing database schema")
 
-        async with self._pool.acquire() as conn:
+        async with pool.acquire() as conn:
             # Read schema file
-            import os
-            schema_path = os.path.join(
-                os.path.dirname(__file__),
-                'schema.sql'
-            )
-
-            with open(schema_path, 'r') as f:
-                schema_sql = f.read()
+            schema_path = Path(__file__).parent / "schema.sql"
+            schema_sql = schema_path.read_text()
 
             # Execute schema
             await conn.execute(schema_sql)
@@ -252,12 +243,12 @@ class PostgresBroker:
         Raises:
             RuntimeError: If broker is not connected
         """
-        self._ensure_connected()
+        pool = self._ensure_connected()
 
-        async with self._pool.acquire() as conn:
+        async with pool.acquire() as conn:
             version = await conn.fetchval("SELECT version()")
-            pool_size = self._pool.get_size()
-            pool_free = self._pool.get_idle_size()
+            pool_size = pool.get_size()
+            pool_free = pool.get_idle_size()
 
         return {
             "connected": self._connected,
@@ -267,24 +258,28 @@ class PostgresBroker:
             "database_version": version,
         }
 
-    def _ensure_connected(self) -> None:
+    def _ensure_connected(self) -> asyncpg.Pool:
         """
-        Ensure broker is connected.
+        Ensure broker is connected and return the pool.
+
+        Returns:
+            The connection pool
 
         Raises:
             RuntimeError: If broker is not connected
         """
         if not self._connected or self._pool is None:
-            raise RuntimeError(
-                "Broker is not connected. Call connect() first."
-            )
+            raise RuntimeError("Broker is not connected. Call connect() first.")
+        return self._pool
 
-    async def __aenter__(self) -> 'PostgresBroker':
+    async def __aenter__(self) -> PostgresBroker:
         """Context manager entry: connect to database."""
         await self.connect()
         return self
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: object
+    ) -> None:
         """Context manager exit: disconnect from database."""
         await self.disconnect()
 
@@ -309,7 +304,7 @@ class PostgresTransaction:
         self._connection: asyncpg.Connection | None = None
         self._transaction: asyncpg.transaction.Transaction | None = None
 
-    async def __aenter__(self) -> 'PostgresTransaction':
+    async def __aenter__(self) -> PostgresTransaction:
         """
         Start transaction.
 
@@ -323,7 +318,9 @@ class PostgresTransaction:
         await self._transaction.start()
         return self
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+    async def __aexit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: object
+    ) -> None:
         """
         Commit or rollback transaction.
 
@@ -363,9 +360,7 @@ class PostgresTransaction:
             RuntimeError: If called outside transaction context
         """
         if self._connection is None:
-            raise RuntimeError(
-                "Transaction not started. Use within async with block."
-            )
+            raise RuntimeError("Transaction not started. Use within async with block.")
 
         return PostgresProducer(self._pool, connection=self._connection)
 
@@ -405,7 +400,7 @@ async def create_broker_from_url(
     pool_size: int = 10,
     pool_timeout: int = 30,
     max_retries: int = 3,
-    visibility_timeout: int = 30
+    visibility_timeout: int = 30,
 ) -> PostgresBroker:
     """
     Create and connect broker from PostgreSQL URL.
@@ -426,34 +421,24 @@ async def create_broker_from_url(
         )
     """
     # Parse URL to extract components
-    import urllib.parse
+    parsed = urlparse(url)
 
-    parsed = urllib.parse.urlparse(url)
-
-    if parsed.scheme not in ('postgres', 'postgresql'):
+    if parsed.scheme not in ("postgres", "postgresql"):
         raise ValueError(f"Invalid URL scheme: {parsed.scheme}")
 
-    from .config import DatabaseConfig, QueueConfig, BrokerConfig
-
     db_config = DatabaseConfig(
-        host=parsed.hostname or 'localhost',
+        host=parsed.hostname or "localhost",
         port=parsed.port or 5432,
-        database=parsed.path.lstrip('/') if parsed.path else 'postgres',
-        user=parsed.username or 'postgres',
-        password=parsed.password or '',
+        database=parsed.path.lstrip("/") if parsed.path else "postgres",
+        user=parsed.username or "postgres",
+        password=parsed.password or "",
         pool_size=pool_size,
-        pool_timeout=pool_timeout
+        pool_timeout=pool_timeout,
     )
 
-    queue_config = QueueConfig(
-        max_retries=max_retries,
-        visibility_timeout=visibility_timeout
-    )
+    queue_config = QueueConfig(max_retries=max_retries, visibility_timeout=visibility_timeout)
 
-    broker_config = BrokerConfig(
-        database=db_config,
-        queue=queue_config
-    )
+    broker_config = BrokerConfig(database=db_config, queue=queue_config)
 
     broker = PostgresBroker(broker_config)
     await broker.connect()

@@ -2,19 +2,20 @@
 Tests for the Broker implementation.
 """
 
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, Mock, patch, mock_open
 
 from postgres_messaging.broker import (
     PostgresBroker,
     PostgresTransaction,
     create_broker,
-    create_broker_from_url
+    create_broker_from_url,
 )
-from postgres_messaging.producer import PostgresProducer
 from postgres_messaging.consumer import PostgresConsumer
+from postgres_messaging.exceptions import MessagingConnectionError
+from postgres_messaging.producer import PostgresProducer
 from postgres_messaging.queue import PostgresQueue
-from postgres_messaging.exceptions import ConnectionError as MessagingConnectionError
 
 
 class TestPostgresBroker:
@@ -33,7 +34,7 @@ class TestPostgresBroker:
         """Test successful connection to PostgreSQL."""
         broker = PostgresBroker(broker_config)
 
-        with patch('asyncpg.create_pool', new=AsyncMock()) as mock_create_pool:
+        with patch("asyncpg.create_pool", new=AsyncMock()) as mock_create_pool:
             mock_pool = AsyncMock()
             mock_conn = AsyncMock()
             mock_conn.fetchval = AsyncMock(return_value=1)
@@ -55,7 +56,7 @@ class TestPostgresBroker:
         broker = PostgresBroker(broker_config)
         broker._connected = True
 
-        with patch('asyncpg.create_pool', new=AsyncMock()) as mock_create_pool:
+        with patch("asyncpg.create_pool", new=AsyncMock()) as mock_create_pool:
             await broker.connect()
             mock_create_pool.assert_not_called()
 
@@ -64,7 +65,7 @@ class TestPostgresBroker:
         """Test connection failure raises error."""
         broker = PostgresBroker(broker_config)
 
-        with patch('asyncpg.create_pool', side_effect=Exception("Connection failed")):
+        with patch("asyncpg.create_pool", side_effect=Exception("Connection failed")):
             with pytest.raises(MessagingConnectionError, match="Cannot connect"):
                 await broker.connect()
 
@@ -199,10 +200,7 @@ class TestPostgresBroker:
         broker._pool = mock_pool
 
         queue = await broker.create_queue(
-            "test_queue",
-            max_retries=5,
-            visibility_timeout=60,
-            dead_letter_queue="dlq"
+            "test_queue", max_retries=5, visibility_timeout=60, dead_letter_queue="dlq"
         )
 
         assert queue.name == "test_queue"
@@ -242,7 +240,7 @@ class TestPostgresBroker:
 
         schema_content = "CREATE TABLE test;"
 
-        with patch('builtins.open', mock_open(read_data=schema_content)):
+        with patch("pathlib.Path.read_text", return_value=schema_content):
             await broker.initialize_schema()
 
         mock_conn.execute.assert_called_once_with(schema_content)
@@ -266,19 +264,20 @@ class TestPostgresBroker:
 
         health = await broker.health_check()
 
-        assert health['connected'] is True
-        assert health['pool_size'] == 5
-        assert health['pool_free'] == 3
-        assert health['database_version'] == "PostgreSQL 16.0"
+        assert health["connected"] is True
+        assert health["pool_size"] == 5
+        assert health["pool_free"] == 3
+        assert health["database_version"] == "PostgreSQL 16.0"
 
     @pytest.mark.asyncio
     async def test_context_manager_connects_and_disconnects(self, broker_config):
         """Test broker as context manager."""
         broker = PostgresBroker(broker_config)
 
-        with patch.object(broker, 'connect', new=AsyncMock()) as mock_connect, \
-             patch.object(broker, 'disconnect', new=AsyncMock()) as mock_disconnect:
-
+        with (
+            patch.object(broker, "connect", new=AsyncMock()) as mock_connect,
+            patch.object(broker, "disconnect", new=AsyncMock()) as mock_disconnect,
+        ):
             async with broker:
                 pass
 
@@ -397,12 +396,12 @@ class TestCreateBrokerFromUrl:
         """Test creating broker from PostgreSQL URL."""
         url = "postgresql://user:pass@localhost:5432/testdb"
 
-        with patch('postgres_messaging.broker.PostgresBroker') as MockBroker:
+        with patch("postgres_messaging.broker.PostgresBroker") as MockBroker:
             mock_broker = AsyncMock()
             mock_broker.connect = AsyncMock()
             MockBroker.return_value = mock_broker
 
-            broker = await create_broker_from_url(url)
+            await create_broker_from_url(url)
 
             MockBroker.assert_called_once()
             mock_broker.connect.assert_called_once()
@@ -412,16 +411,12 @@ class TestCreateBrokerFromUrl:
         """Test creating broker with custom options."""
         url = "postgresql://user:pass@localhost:5432/testdb"
 
-        with patch('postgres_messaging.broker.PostgresBroker') as MockBroker:
+        with patch("postgres_messaging.broker.PostgresBroker") as MockBroker:
             mock_broker = AsyncMock()
             mock_broker.connect = AsyncMock()
             MockBroker.return_value = mock_broker
 
-            broker = await create_broker_from_url(
-                url,
-                pool_size=20,
-                max_retries=5
-            )
+            await create_broker_from_url(url, pool_size=20, max_retries=5)
 
             MockBroker.assert_called_once()
             call_args = MockBroker.call_args[0][0]
@@ -441,7 +436,7 @@ class TestCreateBrokerFromUrl:
         """Test URL components are parsed correctly."""
         url = "postgresql://myuser:mypass@dbhost:5433/mydb"
 
-        with patch('postgres_messaging.broker.PostgresBroker') as MockBroker:
+        with patch("postgres_messaging.broker.PostgresBroker") as MockBroker:
             mock_broker = AsyncMock()
             mock_broker.connect = AsyncMock()
             MockBroker.return_value = mock_broker

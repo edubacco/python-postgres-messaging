@@ -2,11 +2,8 @@
 name = "postgres-messaging"
 version = "0.1.0"
 description = "A simple, typed Python messaging library using PostgreSQL"
-authors = ["Your Name <your.email@example.com>"]
+authors = ["Eduardo Silvi <eduardo3q@gmail.com>"]
 readme = "README.md"
-homepage = "https://github.com/yourusername/postgres-messaging"
-repository = "https://github.com/yourusername/postgres-messaging"
-documentation = "https://github.com/yourusername/postgres-messaging/blob/main/README.md"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -22,11 +19,12 @@ python = "^3.14"
 asyncpg = "^0.31.0"
 
 [tool.poetry.group.dev.dependencies]
-pytest = "^7.4.0"
-pytest-asyncio = "^0.21.0"
-black = "^23.0.0"
-mypy = "^1.5.0"
-ruff = "^0.1.0"
+pytest = "^8.3.0"
+pytest-asyncio = "^0.24.0"
+pytest-cov = "^6.0.0"
+mypy = "^1.14.0"
+ruff = "^0.14.1"
+pre-commit = "^4.0.0"
 
 [build-system]
 requires = ["poetry-core"]
@@ -37,17 +35,95 @@ python_version = "3.14"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
 disallow_untyped_defs = true
+disallow_any_unimported = false
+no_implicit_optional = true
+check_untyped_defs = true
+show_error_codes = true
+show_column_numbers = true
+pretty = true
+
+# Per-module options
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+
+[[tool.mypy.overrides]]
+module = "asyncpg.*"
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
 
-[tool.black]
-line-length = 88
-target-version = ["py314"]
-
 [tool.ruff]
-line-length = 88
+line-length = 100
 target-version = "py314"
-select = ["E", "F", "I", "N", "W", "UP"]
+fix = true
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # isort (import sorting)
+    "N",      # pep8-naming
+    "UP",     # pyupgrade (modernize code)
+    "ASYNC",  # async-specific checks
+    "S",      # bandit security checks
+    "B",      # bugbear (common bugs)
+    "A",      # builtins shadowing
+    "C4",     # comprehensions
+    "DTZ",    # datetime timezone
+    "T10",    # debugger
+    "ISC",    # implicit string concat
+    "ICN",    # import conventions
+    "PIE",    # misc lints
+    "PT",     # pytest style
+    "Q",      # quotes
+    "RSE",    # raise
+    "RET",    # return
+    "SIM",    # simplify
+    "TID",    # tidy imports
+    "TCH",    # type-checking imports
+    "ARG",    # unused arguments
+    "PTH",    # pathlib instead of os.path
+    "PL",     # pylint rules
+    "RUF",    # Ruff-specific rules
+]
+
+ignore = [
+    "S608",     # False positive: we use parameterized queries ($1, $2, etc)
+    "ARG005",   # Allow unused lambda arguments (e.g., lambda *args: None for LISTEN/NOTIFY)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "S101",     # Allow assert
+    "S105",     # Allow hardcoded passwords in tests
+    "S106",     # Allow hardcoded passwords in tests
+    "S110",     # Allow try-except-pass
+    "ARG",      # Allow unused arguments
+    "PLR2004",  # Allow magic values
+    "PLR0913",  # Allow many arguments
+    "PT011",    # Allow broad pytest.raises
+    "B017",     # Allow broad pytest.raises(Exception)
+    "DTZ005",   # Allow datetime.now() without tz in tests
+    "PLC0415",  # Allow imports not at top level
+    "N806",     # Allow non-lowercase variables (MockBroker, etc)
+    "TC003",    # Allow runtime imports in tests (AsyncGenerator)
+]
+"example*.py" = [
+    "S106",     # Allow hardcoded passwords in examples
+    "S311",     # Allow random for examples
+    "PLR2004",  # Allow magic values in examples
+    "PLC0415",  # Allow imports not at top level
+    "T201",     # Allow print in examples
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"

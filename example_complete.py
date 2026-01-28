@@ -4,16 +4,17 @@ Complete end-to-end example using the broker.
 
 import asyncio
 import logging
+from typing import TYPE_CHECKING
 
-from postgres_messaging.config import DatabaseConfig, QueueConfig, BrokerConfig
 from postgres_messaging.broker import create_broker, create_broker_from_url
-from postgres_messaging.interfaces import Message
+from postgres_messaging.config import BrokerConfig, DatabaseConfig, QueueConfig
 
+if TYPE_CHECKING:
+    from postgres_messaging.interfaces import Message
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 
 logger = logging.getLogger(__name__)
@@ -30,12 +31,9 @@ async def example_with_broker():
             database="messaging",
             user="postgres",
             password="secret",
-            pool_size=10
+            pool_size=10,
         ),
-        queue=QueueConfig(
-            max_retries=3,
-            visibility_timeout=30
-        )
+        queue=QueueConfig(max_retries=3, visibility_timeout=30),
     )
 
     broker = create_broker(config)
@@ -62,12 +60,7 @@ async def example_with_broker():
         # Send some messages
         logger.info("Sending messages...")
         await producer.send(
-            queue="orders",
-            payload={
-                "order_id": 12345,
-                "customer": "John Doe",
-                "total": 99.99
-            }
+            queue="orders", payload={"order_id": 12345, "customer": "John Doe", "total": 99.99}
         )
 
         await producer.send_batch(
@@ -76,7 +69,7 @@ async def example_with_broker():
                 {"to": "user1@example.com", "subject": "Welcome!"},
                 {"to": "user2@example.com", "subject": "Thank you!"},
                 {"to": "user3@example.com", "subject": "Order confirmed"},
-            ]
+            ],
         )
 
         logger.info("Messages sent successfully")
@@ -100,19 +93,11 @@ async def example_with_broker():
 
         # Process in background
         orders_task = asyncio.create_task(
-            orders_consumer.consume(
-                queue="orders",
-                handler=process_order,
-                prefetch=2
-            )
+            orders_consumer.consume(queue="orders", handler=process_order, prefetch=2)
         )
 
         emails_task = asyncio.create_task(
-            emails_consumer.consume(
-                queue="emails",
-                handler=process_email,
-                prefetch=5
-            )
+            emails_consumer.consume(queue="emails", handler=process_email, prefetch=5)
         )
 
         # Let them process for a bit
@@ -143,9 +128,7 @@ async def example_with_transactions():
     """Example using transactions for atomic operations."""
 
     # Method 2: Create broker from URL
-    broker = await create_broker_from_url(
-        "postgresql://postgres:secret@localhost:5432/messaging"
-    )
+    broker = await create_broker_from_url("postgresql://postgres:secret@localhost:5432/messaging")
 
     try:
         await broker.initialize_schema()
@@ -167,19 +150,14 @@ async def example_with_transactions():
                 payload={
                     "order_id": 67890,
                     "items": [{"sku": "ABC123", "qty": 2}],
-                    "status": "pending"
-                }
+                    "status": "pending",
+                },
             )
 
             # Reserve inventory
             await producer.send(
                 queue="inventory",
-                payload={
-                    "action": "reserve",
-                    "sku": "ABC123",
-                    "quantity": 2,
-                    "order_id": 67890
-                }
+                payload={"action": "reserve", "sku": "ABC123", "quantity": 2, "order_id": 67890},
             )
 
             # Send notification
@@ -188,8 +166,8 @@ async def example_with_transactions():
                 payload={
                     "type": "order_created",
                     "order_id": 67890,
-                    "customer_email": "customer@example.com"
-                }
+                    "customer_email": "customer@example.com",
+                },
             )
 
             # If any exception occurs here, all messages are rolled back
@@ -211,11 +189,7 @@ async def example_with_context_manager():
 
     config = BrokerConfig(
         database=DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="messaging",
-            user="postgres",
-            password="secret"
+            host="localhost", port=5432, database="messaging", user="postgres", password="secret"
         )
     )
 
@@ -228,10 +202,7 @@ async def example_with_context_manager():
 
         # Send message
         producer = broker.producer()
-        msg = await producer.send(
-            queue="tasks",
-            payload={"task": "cleanup", "priority": "low"}
-        )
+        msg = await producer.send(queue="tasks", payload={"task": "cleanup", "priority": "low"})
 
         logger.info(f"Sent message {msg.id}")
 
@@ -248,7 +219,6 @@ async def example_delayed_and_retry():
     async with await create_broker_from_url(
         "postgresql://postgres:secret@localhost:5432/messaging"
     ) as broker:
-
         await broker.initialize_schema()
         await broker.create_queue("scheduled_tasks", max_retries=5)
 
@@ -258,7 +228,7 @@ async def example_delayed_and_retry():
         await producer.send(
             queue="scheduled_tasks",
             payload={"task": "send_reminder", "user_id": 123},
-            delay_seconds=10
+            delay_seconds=10,
         )
 
         logger.info("Scheduled message for 10 seconds from now")
@@ -284,7 +254,7 @@ async def example_delayed_and_retry():
                 queue="scheduled_tasks",
                 handler=flaky_handler,
                 prefetch=1,
-                visibility_timeout=5  # Short timeout for faster retries
+                visibility_timeout=5,  # Short timeout for faster retries
             )
         )
 

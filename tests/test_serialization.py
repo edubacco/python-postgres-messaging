@@ -2,10 +2,11 @@
 Tests for message serialization.
 """
 
-import pytest
 import json
 
-from postgres_messaging.serialization import serialize_payload, deserialize_payload
+import pytest
+
+from postgres_messaging.serialization import deserialize_payload, serialize_payload
 
 
 class TestSerializePayload:
@@ -24,7 +25,7 @@ class TestSerializePayload:
         payload = {
             "user": {"id": 123, "name": "John"},
             "items": [1, 2, 3],
-            "metadata": {"count": 5}
+            "metadata": {"count": 5},
         }
         result = serialize_payload(payload)
 
@@ -151,7 +152,7 @@ class TestDeserializePayload:
             "active": True,
             "balance": 99.99,
             "tags": ["a", "b", "c"],
-            "metadata": {"count": 5}
+            "metadata": {"count": 5},
         }
 
         serialized = serialize_payload(original)

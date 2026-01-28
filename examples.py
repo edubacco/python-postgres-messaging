@@ -3,13 +3,16 @@ Usage examples for the PostgreSQL messaging library.
 """
 
 import asyncio
-import asyncpg
-from typing import Any
+from typing import TYPE_CHECKING
 
-from postgres_messaging.interfaces import Message
+import asyncpg
+
+from postgres_messaging.consumer import PostgresConsumer, filter_messages, with_retry
 from postgres_messaging.producer import PostgresProducer
-from postgres_messaging.consumer import PostgresConsumer, with_retry, filter_messages
-from postgres_messaging.queue import PostgresQueue, create_queue_if_not_exists
+from postgres_messaging.queue import create_queue_if_not_exists
+
+if TYPE_CHECKING:
+    from postgres_messaging.interfaces import Message
 
 
 async def example_basic_usage():
@@ -23,16 +26,13 @@ async def example_basic_usage():
         user="postgres",
         password="secret",
         min_size=5,
-        max_size=20
+        max_size=20,
     )
 
     try:
         # Create queue
         queue = await create_queue_if_not_exists(
-            pool,
-            "tasks",
-            max_retries=3,
-            visibility_timeout=30
+            pool, "tasks", max_retries=3, visibility_timeout=30
         )
 
         print(f"Queue '{queue.name}' ready")
@@ -41,8 +41,7 @@ async def example_basic_usage():
         producer = PostgresProducer(pool)
 
         message = await producer.send(
-            queue="tasks",
-            payload={"action": "process_order", "order_id": 12345}
+            queue="tasks", payload={"action": "process_order", "order_id": 12345}
         )
         print(f"Sent message: {message.id}")
 
@@ -52,7 +51,7 @@ async def example_basic_usage():
             payloads=[
                 {"action": "send_email", "to": "user1@example.com"},
                 {"action": "send_email", "to": "user2@example.com"},
-            ]
+            ],
         )
         print(f"Sent {len(messages)} messages in batch")
 
@@ -70,7 +69,7 @@ async def example_basic_usage():
         await consumer.consume(
             queue="tasks",
             handler=handle_task,
-            prefetch=5  # Process up to 5 messages concurrently
+            prefetch=5,  # Process up to 5 messages concurrently
         )
 
     finally:
@@ -81,16 +80,14 @@ async def example_with_retry():
     """Example using the with_retry decorator."""
 
     pool = await asyncpg.create_pool(
-        host="localhost",
-        database="messaging",
-        user="postgres",
-        password="secret"
+        host="localhost", database="messaging", user="postgres", password="secret"
     )
 
     try:
         # Define handler that might fail
         async def unreliable_handler(message: Message) -> None:
             import random
+
             if random.random() < 0.3:  # 30% failure rate
                 raise Exception("Random failure!")
             print(f"Successfully processed: {message.payload}")
@@ -99,15 +96,11 @@ async def example_with_retry():
         handler_with_retry = with_retry(
             unreliable_handler,
             max_attempts=3,
-            backoff_base=2.0  # 2s, 4s, 8s
+            backoff_base=2.0,  # 2s, 4s, 8s
         )
 
         consumer = PostgresConsumer(pool)
-        await consumer.consume(
-            queue="tasks",
-            handler=handler_with_retry,
-            prefetch=10
-        )
+        await consumer.consume(queue="tasks", handler=handler_with_retry, prefetch=10)
 
     finally:
         await pool.close()
@@ -117,10 +110,7 @@ async def example_message_filtering():
     """Example using message filtering."""
 
     pool = await asyncpg.create_pool(
-        host="localhost",
-        database="messaging",
-        user="postgres",
-        password="secret"
+        host="localhost", database="messaging", user="postgres", password="secret"
     )
 
     try:
@@ -135,11 +125,7 @@ async def example_message_filtering():
             print(f"Processing for user 42: {message.payload}")
 
         consumer = PostgresConsumer(pool)
-        await consumer.consume(
-            queue="tasks",
-            handler=handle_high_priority,
-            prefetch=5
-        )
+        await consumer.consume(queue="tasks", handler=handle_high_priority, prefetch=5)
 
     finally:
         await pool.close()
@@ -149,20 +135,13 @@ async def example_queue_management():
     """Example of queue operations."""
 
     pool = await asyncpg.create_pool(
-        host="localhost",
-        database="messaging",
-        user="postgres",
-        password="secret"
+        host="localhost", database="messaging", user="postgres", password="secret"
     )
 
     try:
         # Create queue
         queue = await create_queue_if_not_exists(
-            pool,
-            "emails",
-            max_retries=5,
-            visibility_timeout=60,
-            dead_letter_queue="emails_dlq"
+            pool, "emails", max_retries=5, visibility_timeout=60, dead_letter_queue="emails_dlq"
         )
 
         # Check queue size
@@ -190,10 +169,7 @@ async def example_delayed_messages():
     """Example of delayed message delivery."""
 
     pool = await asyncpg.create_pool(
-        host="localhost",
-        database="messaging",
-        user="postgres",
-        password="secret"
+        host="localhost", database="messaging", user="postgres", password="secret"
     )
 
     try:
@@ -203,7 +179,7 @@ async def example_delayed_messages():
         message = await producer.send(
             queue="scheduled_tasks",
             payload={"action": "send_reminder", "user_id": 123},
-            delay_seconds=300  # 5 minutes
+            delay_seconds=300,  # 5 minutes
         )
         print(f"Scheduled message {message.id} for later delivery")
 
@@ -215,34 +191,23 @@ async def example_transactional_send():
     """Example of sending messages within a transaction."""
 
     pool = await asyncpg.create_pool(
-        host="localhost",
-        database="messaging",
-        user="postgres",
-        password="secret"
+        host="localhost", database="messaging", user="postgres", password="secret"
     )
 
     try:
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                # Use transaction-bound producer
-                producer = PostgresProducer(pool, connection=conn)
+        async with pool.acquire() as conn, conn.transaction():
+            # Use transaction-bound producer
+            producer = PostgresProducer(pool, connection=conn)
 
-                # All sends are atomic - either all succeed or all rollback
-                await producer.send(
-                    queue="orders",
-                    payload={"order_id": 1, "status": "created"}
-                )
-                await producer.send(
-                    queue="emails",
-                    payload={"to": "user@example.com", "type": "order_confirmation"}
-                )
-                await producer.send(
-                    queue="inventory",
-                    payload={"product_id": 42, "action": "reserve"}
-                )
+            # All sends are atomic - either all succeed or all rollback
+            await producer.send(queue="orders", payload={"order_id": 1, "status": "created"})
+            await producer.send(
+                queue="emails", payload={"to": "user@example.com", "type": "order_confirmation"}
+            )
+            await producer.send(queue="inventory", payload={"product_id": 42, "action": "reserve"})
 
-                # If this raises an exception, all messages are rolled back
-                # await some_operation_that_might_fail()
+            # If this raises an exception, all messages are rolled back
+            # await some_operation_that_might_fail()
 
         print("All messages sent atomically")
 
@@ -254,13 +219,11 @@ async def example_graceful_shutdown():
     """Example of graceful consumer shutdown."""
 
     pool = await asyncpg.create_pool(
-        host="localhost",
-        database="messaging",
-        user="postgres",
-        password="secret"
+        host="localhost", database="messaging", user="postgres", password="secret"
     )
 
     try:
+
         async def handle_message(message: Message) -> None:
             print(f"Processing: {message.payload}")
             await asyncio.sleep(2)  # Simulate long-running task

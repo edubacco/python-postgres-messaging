@@ -24,7 +24,7 @@ def serialize_payload(payload: dict[str, Any]) -> str:
         raise TypeError(f"Payload must be a dict, got {type(payload).__name__}")
 
     try:
-        return json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     except (TypeError, ValueError) as e:
         raise TypeError(f"Payload is not JSON-serializable: {e}") from e
 

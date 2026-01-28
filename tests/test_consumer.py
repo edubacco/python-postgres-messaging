@@ -2,14 +2,14 @@
 Tests for the Consumer implementation.
 """
 
-import pytest
-import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-from postgres_messaging.consumer import PostgresConsumer, with_retry, filter_messages
-from postgres_messaging.interfaces import Message, MessageStatus
+import pytest
+
+from postgres_messaging.consumer import PostgresConsumer, filter_messages, with_retry
 from postgres_messaging.exceptions import MessageProcessingError
+from postgres_messaging.interfaces import Message, MessageStatus
 
 
 class TestPostgresConsumer:
@@ -144,7 +144,7 @@ class TestPostgresConsumer:
         task2 = AsyncMock()
         consumer._tasks = {task1, task2}
 
-        with patch('asyncio.gather', new=AsyncMock()) as mock_gather:
+        with patch("asyncio.gather", new=AsyncMock()) as mock_gather:
             await consumer.stop()
 
             assert consumer._running is False
@@ -270,7 +270,7 @@ class TestFilterMessages:
             payload={"priority": "high", "data": 1},
             created_at=datetime.now(),
             status=MessageStatus.PENDING,
-            attempt=0
+            attempt=0,
         )
 
         low_priority = Message(
@@ -279,7 +279,7 @@ class TestFilterMessages:
             payload={"priority": "low", "data": 2},
             created_at=datetime.now(),
             status=MessageStatus.PENDING,
-            attempt=0
+            attempt=0,
         )
 
         processed = []
@@ -300,9 +300,7 @@ class TestFilterMessages:
 
         @filter_messages(
             lambda msg: (
-                msg.status == MessageStatus.PENDING
-                and msg.attempt == 0
-                and "action" in msg.payload
+                msg.status == MessageStatus.PENDING and msg.attempt == 0 and "action" in msg.payload
             )
         )
         async def handler(message: Message) -> None:

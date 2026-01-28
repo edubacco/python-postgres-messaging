@@ -4,7 +4,7 @@ Tests for configuration classes.
 
 import pytest
 
-from postgres_messaging.config import DatabaseConfig, QueueConfig, BrokerConfig
+from postgres_messaging.config import BrokerConfig, DatabaseConfig, QueueConfig
 
 
 class TestDatabaseConfig:
@@ -19,7 +19,7 @@ class TestDatabaseConfig:
             user="testuser",
             password="testpass",
             pool_size=10,
-            pool_timeout=30
+            pool_timeout=30,
         )
 
         assert config.host == "localhost"
@@ -33,11 +33,7 @@ class TestDatabaseConfig:
     def test_database_config_defaults(self):
         """Test database configuration with defaults."""
         config = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         assert config.pool_size == 10
@@ -46,11 +42,7 @@ class TestDatabaseConfig:
     def test_database_config_immutable(self):
         """Test that database config is immutable."""
         config = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         with pytest.raises(Exception):  # FrozenInstanceError or AttributeError
@@ -59,19 +51,11 @@ class TestDatabaseConfig:
     def test_database_config_equality(self):
         """Test database config equality."""
         config1 = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         config2 = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         assert config1 == config2
@@ -79,19 +63,11 @@ class TestDatabaseConfig:
     def test_database_config_not_equal(self):
         """Test database config inequality."""
         config1 = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         config2 = DatabaseConfig(
-            host="otherhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="otherhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         assert config1 != config2
@@ -106,7 +82,7 @@ class TestQueueConfig:
             max_retries=5,
             retry_backoff="exponential",
             visibility_timeout=60,
-            dead_letter_queue="dlq"
+            dead_letter_queue="dlq",
         )
 
         assert config.max_retries == 5
@@ -150,23 +126,12 @@ class TestBrokerConfig:
     def test_broker_config_initialization(self):
         """Test creating broker configuration."""
         db_config = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
-        queue_config = QueueConfig(
-            max_retries=5,
-            visibility_timeout=60
-        )
+        queue_config = QueueConfig(max_retries=5, visibility_timeout=60)
 
-        config = BrokerConfig(
-            database=db_config,
-            queue=queue_config,
-            enable_metrics=True
-        )
+        config = BrokerConfig(database=db_config, queue=queue_config, enable_metrics=True)
 
         assert config.database == db_config
         assert config.queue == queue_config
@@ -175,11 +140,7 @@ class TestBrokerConfig:
     def test_broker_config_defaults(self):
         """Test broker configuration with defaults."""
         db_config = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         config = BrokerConfig(database=db_config)
@@ -190,11 +151,7 @@ class TestBrokerConfig:
     def test_broker_config_immutable(self):
         """Test that broker config is immutable."""
         db_config = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         config = BrokerConfig(database=db_config)
@@ -205,11 +162,7 @@ class TestBrokerConfig:
     def test_broker_config_nested_access(self):
         """Test accessing nested configuration."""
         db_config = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         queue_config = QueueConfig(max_retries=5)
@@ -222,11 +175,7 @@ class TestBrokerConfig:
     def test_broker_config_equality(self):
         """Test broker config equality."""
         db_config = DatabaseConfig(
-            host="localhost",
-            port=5432,
-            database="testdb",
-            user="testuser",
-            password="testpass"
+            host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
         config1 = BrokerConfig(database=db_config)

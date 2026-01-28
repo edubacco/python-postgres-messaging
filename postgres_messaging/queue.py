@@ -2,9 +2,12 @@
 Queue implementation for managing message queues.
 """
 
-import asyncpg
+from typing import TYPE_CHECKING
 
 from .exceptions import QueueNotFoundError
+
+if TYPE_CHECKING:
+    import asyncpg
 
 
 class PostgresQueue:
@@ -62,9 +65,7 @@ class PostgresQueue:
             result = await self._pool.fetchval(query, self._name)
             return result or 0
         except Exception as e:
-            raise QueueNotFoundError(
-                f"Error purging queue '{self._name}': {e}"
-            ) from e
+            raise QueueNotFoundError(f"Error purging queue '{self._name}': {e}") from e
 
     async def stats(self) -> dict[str, int]:
         """
@@ -82,20 +83,14 @@ class PostgresQueue:
         row = await self._pool.fetchrow(query, self._name)
 
         if row is None:
-            return {
-                'pending': 0,
-                'processing': 0,
-                'failed': 0,
-                'completed': 0,
-                'dead_letter': 0
-            }
+            return {"pending": 0, "processing": 0, "failed": 0, "completed": 0, "dead_letter": 0}
 
         return {
-            'pending': row['pending_count'] or 0,
-            'processing': row['processing_count'] or 0,
-            'failed': row['failed_count'] or 0,
-            'completed': row['completed_count'] or 0,
-            'dead_letter': row['dead_letter_count'] or 0
+            "pending": row["pending_count"] or 0,
+            "processing": row["processing_count"] or 0,
+            "failed": row["failed_count"] or 0,
+            "completed": row["completed_count"] or 0,
+            "dead_letter": row["dead_letter_count"] or 0,
         }
 
     async def exists(self) -> bool:
@@ -116,22 +111,16 @@ class PostgresQueue:
         Returns:
             True if queue was deleted, False if it didn't exist
         """
-        async with self._pool.acquire() as conn:
-            async with conn.transaction():
-                # Delete all messages first
-                await conn.execute(
-                    "DELETE FROM messages WHERE queue = $1",
-                    self._name
-                )
+        async with self._pool.acquire() as conn, conn.transaction():
+            # Delete all messages first
+            await conn.execute("DELETE FROM messages WHERE queue = $1", self._name)
 
-                # Delete queue metadata
-                result = await conn.execute(
-                    "DELETE FROM queues WHERE name = $1",
-                    self._name
-                )
+            # Delete queue metadata
+            result = await conn.execute("DELETE FROM queues WHERE name = $1", self._name)
 
-                # Check if any row was deleted
-                return result.split()[-1] != '0'
+            # Check if any row was deleted
+            # Result format: "DELETE N" where N is the number of rows affected
+            return bool(str(result).split()[-1] != "0")
 
 
 # Functional helper for queue operations
@@ -141,7 +130,7 @@ async def create_queue_if_not_exists(
     *,
     max_retries: int = 3,
     visibility_timeout: int = 30,
-    dead_letter_queue: str | None = None
+    dead_letter_queue: str | None = None,
 ) -> PostgresQueue:
     """
     Create a queue if it doesn't exist.
@@ -162,13 +151,7 @@ async def create_queue_if_not_exists(
         ON CONFLICT (name) DO NOTHING
     """
 
-    await pool.execute(
-        query,
-        name,
-        max_retries,
-        visibility_timeout,
-        dead_letter_queue
-    )
+    await pool.execute(query, name, max_retries, visibility_timeout, dead_letter_queue)
 
     return PostgresQueue(pool, name)
 
@@ -185,4 +168,4 @@ async def list_queues(pool: asyncpg.Pool) -> list[str]:
     """
     query = "SELECT name FROM queues ORDER BY created_at DESC"
     rows = await pool.fetch(query)
-    return [row['name'] for row in rows]
+    return [row["name"] for row in rows]

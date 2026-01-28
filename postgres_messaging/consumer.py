@@ -4,15 +4,18 @@ Consumer implementation for processing messages from queues.
 
 import asyncio
 import logging
-from typing import Callable, Awaitable
+from typing import TYPE_CHECKING
 from uuid import UUID
 
-import asyncpg
-
-from .interfaces import Message, MessageStatus, MessageHandler
-from .exceptions import MessageProcessingError, QueueNotFoundError
+from .exceptions import MessageProcessingError
 from .producer import _row_to_message
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    import asyncpg
+
+    from .interfaces import Message, MessageHandler
 
 logger = logging.getLogger(__name__)
 
@@ -25,13 +28,7 @@ class PostgresConsumer:
     visibility timeout support.
     """
 
-    def __init__(
-        self,
-        pool: asyncpg.Pool,
-        *,
-        max_retries: int = 3,
-        visibility_timeout: int = 30
-    ):
+    def __init__(self, pool: asyncpg.Pool, *, max_retries: int = 3, visibility_timeout: int = 30):
         """
         Initialize consumer.
 
@@ -44,7 +41,7 @@ class PostgresConsumer:
         self._max_retries = max_retries
         self._visibility_timeout = visibility_timeout
         self._running = False
-        self._tasks: set[asyncio.Task] = set()
+        self._tasks: set[asyncio.Task[None]] = set()
         self._listen_connection: asyncpg.Connection | None = None
 
     async def consume(
@@ -53,7 +50,7 @@ class PostgresConsumer:
         handler: MessageHandler,
         *,
         prefetch: int = 1,
-        visibility_timeout: int | None = None
+        visibility_timeout: int | None = None,
     ) -> None:
         """
         Start consuming messages from a queue.
@@ -80,7 +77,7 @@ class PostgresConsumer:
             # Subscribe to queue notifications
             await self._listen_connection.add_listener(
                 f"queue:{queue}",
-                lambda *args: None  # Notifications trigger fetch, no need to parse
+                lambda *args: None,  # Notifications trigger fetch, no need to parse
             )
 
             # Semaphore to limit concurrent processing
@@ -99,9 +96,7 @@ class PostgresConsumer:
 
                     # Process message concurrently
                     task = asyncio.create_task(
-                        self._process_message_with_semaphore(
-                            message, handler, semaphore
-                        )
+                        self._process_message_with_semaphore(message, handler, semaphore)
                     )
                     self._tasks.add(task)
                     task.add_done_callback(self._tasks.discard)
@@ -110,9 +105,9 @@ class PostgresConsumer:
                 try:
                     await asyncio.wait_for(
                         self._wait_for_notification(),
-                        timeout=1.0  # Poll every second
+                        timeout=1.0,  # Poll every second
                     )
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     continue  # Check for new messages anyway
 
         finally:
@@ -131,11 +126,7 @@ class PostgresConsumer:
         await self._cleanup()
         logger.info("Consumer stopped")
 
-    async def _fetch_next_message(
-        self,
-        queue: str,
-        visibility_timeout: int
-    ) -> Message | None:
+    async def _fetch_next_message(self, queue: str, visibility_timeout: int) -> Message | None:
         """
         Fetch and lock next available message from queue.
 
@@ -158,10 +149,7 @@ class PostgresConsumer:
             return None
 
     async def _process_message_with_semaphore(
-        self,
-        message: Message,
-        handler: MessageHandler,
-        semaphore: asyncio.Semaphore
+        self, message: Message, handler: MessageHandler, semaphore: asyncio.Semaphore
     ) -> None:
         """
         Process message with semaphore to limit concurrency.
@@ -174,11 +162,7 @@ class PostgresConsumer:
         async with semaphore:
             await self._process_message(message, handler)
 
-    async def _process_message(
-        self,
-        message: Message,
-        handler: MessageHandler
-    ) -> None:
+    async def _process_message(self, message: Message, handler: MessageHandler) -> None:
         """
         Process a single message with error handling.
 
@@ -193,10 +177,7 @@ class PostgresConsumer:
             logger.debug(f"Completed message {message.id}")
 
         except Exception as e:
-            logger.error(
-                f"Error processing message {message.id}: {e}",
-                exc_info=True
-            )
+            logger.error(f"Error processing message {message.id}: {e}", exc_info=True)
             await self._fail_message(message, str(e))
 
     async def _complete_message(self, message: Message) -> None:
@@ -222,12 +203,7 @@ class PostgresConsumer:
         """
         query = "SELECT fail_message($1, $2, $3)"
         try:
-            await self._pool.fetchval(
-                query,
-                UUID(message.id),
-                error,
-                self._max_retries
-            )
+            await self._pool.fetchval(query, UUID(message.id), error, self._max_retries)
         except Exception as e:
             logger.error(f"Error failing message {message.id}: {e}")
 
@@ -262,10 +238,7 @@ class PostgresConsumer:
 
 # Functional helper for creating message handlers with retry logic
 def with_retry(
-    handler: MessageHandler,
-    *,
-    max_attempts: int = 3,
-    backoff_base: float = 1.0
+    handler: MessageHandler, *, max_attempts: int = 3, backoff_base: float = 1.0
 ) -> MessageHandler:
     """
     Wrap a handler with automatic retry logic.
@@ -278,6 +251,7 @@ def with_retry(
     Returns:
         Wrapped handler with retry logic
     """
+
     async def wrapped_handler(message: Message) -> None:
         last_error = None
 
@@ -288,7 +262,7 @@ def with_retry(
             except Exception as e:
                 last_error = e
                 if attempt < max_attempts - 1:
-                    delay = backoff_base * (2 ** attempt)
+                    delay = backoff_base * (2**attempt)
                     logger.warning(
                         f"Handler failed (attempt {attempt + 1}/{max_attempts}), "
                         f"retrying in {delay}s: {e}"
@@ -305,7 +279,7 @@ def with_retry(
 
 # Functional helper for message filtering
 def filter_messages(
-    predicate: Callable[[Message], bool]
+    predicate: Callable[[Message], bool],
 ) -> Callable[[MessageHandler], MessageHandler]:
     """
     Create a message filter decorator.
@@ -321,6 +295,7 @@ def filter_messages(
         async def handle_high_priority(message: Message) -> None:
             ...
     """
+
     def decorator(handler: MessageHandler) -> MessageHandler:
         async def wrapped_handler(message: Message) -> None:
             if predicate(message):
