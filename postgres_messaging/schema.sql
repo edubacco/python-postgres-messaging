@@ -5,13 +5,17 @@
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- Message status enum type
-CREATE TYPE message_status AS ENUM (
-    'pending',
-    'processing',
-    'completed',
-    'failed',
-    'dead_letter'
-);
+DO $$ BEGIN
+    CREATE TYPE message_status AS ENUM (
+        'pending',
+        'processing',
+        'completed',
+        'failed',
+        'dead_letter'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
 
 -- Main messages table
 CREATE TABLE IF NOT EXISTS messages (
