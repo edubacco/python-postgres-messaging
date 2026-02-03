@@ -10,7 +10,7 @@ import asyncpg
 
 from .exceptions import QueueNotFoundError, SerializationError
 from .interfaces import Message, MessageStatus
-from .serialization import serialize_payload
+from .serialization import serialize_payload, deserialize_payload
 
 
 class PostgresProducer:
@@ -129,7 +129,7 @@ def _row_to_message(row: asyncpg.Record) -> Message:
     return Message(
         id=str(row["id"]) if isinstance(row["id"], UUID) else row["id"],
         queue=row["queue"],
-        payload=dict(row["payload"]),
+        payload=deserialize_payload(row["payload"]),
         status=MessageStatus(row["status"]),
         attempt=row["attempt"],
         created_at=row["created_at"],

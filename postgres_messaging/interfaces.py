@@ -127,7 +127,7 @@ class Consumer(Protocol):
         handler: MessageHandler,
         *,
         prefetch: int = 1,
-        visibility_timeout: int = 30,
+        visibility_timeout: int | None = None,
     ) -> None:
         """
         Start consuming messages from a queue.
