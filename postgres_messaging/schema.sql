@@ -17,6 +17,19 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
+-- Queues metadata table
+CREATE TABLE IF NOT EXISTS queues (
+    name VARCHAR(255) PRIMARY KEY,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    max_retries INTEGER NOT NULL DEFAULT 3,
+    visibility_timeout INTEGER NOT NULL DEFAULT 30,
+    dead_letter_queue VARCHAR(255),
+
+    CONSTRAINT visibility_timeout_positive CHECK (visibility_timeout > 0),
+    CONSTRAINT max_retries_non_negative CHECK (max_retries >= 0),
+    CONSTRAINT no_self_dlq CHECK (dead_letter_queue != name)
+);
+
 -- Main messages table
 CREATE TABLE IF NOT EXISTS messages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -30,7 +43,8 @@ CREATE TABLE IF NOT EXISTS messages (
     error TEXT,
 
     -- Constraints
-    CONSTRAINT attempt_non_negative CHECK (attempt >= 0)
+    CONSTRAINT attempt_non_negative CHECK (attempt >= 0),
+    CONSTRAINT fk_queue FOREIGN KEY (queue) REFERENCES queues(name) ON DELETE CASCADE
 );
 
 -- Indexes for efficient queries
@@ -43,19 +57,6 @@ CREATE INDEX IF NOT EXISTS idx_messages_created_at
 
 CREATE INDEX IF NOT EXISTS idx_messages_queue_created
     ON messages (queue, created_at DESC);
-
--- Queues metadata table (optional, for queue management)
-CREATE TABLE IF NOT EXISTS queues (
-    name VARCHAR(255) PRIMARY KEY,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    max_retries INTEGER NOT NULL DEFAULT 3,
-    visibility_timeout INTEGER NOT NULL DEFAULT 30,
-    dead_letter_queue VARCHAR(255),
-
-    CONSTRAINT visibility_timeout_positive CHECK (visibility_timeout > 0),
-    CONSTRAINT max_retries_non_negative CHECK (max_retries >= 0),
-    CONSTRAINT no_self_dlq CHECK (dead_letter_queue != name)
-);
 
 -- Trigger function to notify consumers on new messages
 CREATE OR REPLACE FUNCTION notify_message_inserted()
@@ -75,6 +76,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Trigger on INSERT to notify waiting consumers
+DROP TRIGGER IF EXISTS trigger_notify_message ON messages;
 CREATE TRIGGER trigger_notify_message
     AFTER INSERT ON messages
     FOR EACH ROW
@@ -101,7 +103,7 @@ BEGIN
     UPDATE messages
     SET
         status = 'processing',
-        attempt = attempt + 1,
+        attempt = messages.attempt + 1,
         available_at = NOW() + (p_visibility_timeout || ' seconds')::INTERVAL,
         processed_at = NOW()
     WHERE messages.id = (

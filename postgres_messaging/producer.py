@@ -38,7 +38,7 @@ class PostgresProducer:
         Args:
             queue: Target queue name
             payload: Message content (must be JSON-serializable)
-            delay_seconds: Optional delay before message becomes available
+            delay_seconds: Optional delay before message becomes available (in seconds)
 
         Returns:
             The created message with assigned ID

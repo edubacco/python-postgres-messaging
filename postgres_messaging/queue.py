@@ -5,6 +5,7 @@ Queue implementation for managing message queues.
 from typing import TYPE_CHECKING
 
 from .exceptions import QueueNotFoundError
+from .interfaces import QueueStats
 
 if TYPE_CHECKING:
     import asyncpg
@@ -67,7 +68,7 @@ class PostgresQueue:
         except Exception as e:
             raise QueueNotFoundError(f"Error purging queue '{self._name}': {e}") from e
 
-    async def stats(self) -> dict[str, int]:
+    async def stats(self) -> QueueStats:
         """
         Get detailed queue statistics.
 

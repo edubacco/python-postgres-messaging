@@ -8,7 +8,7 @@ to keep the design flexible and testable.
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Protocol, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, TypedDict
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -55,6 +55,12 @@ class Message:
 # Handler type for message processing
 MessageHandler = Callable[[Message], Awaitable[None]]
 
+class QueueStats(TypedDict):
+    pending: int
+    processing: int
+    completed: int
+    failed: int
+    dead_letter: int
 
 class Queue(Protocol):
     """
@@ -77,6 +83,13 @@ class Queue(Protocol):
         """Remove all messages from queue. Returns count of removed messages."""
         ...
 
+    async def stats(self) -> QueueStats:
+        """Return statistics about the queue, including pending, processing, completed, failed, and dead letter message counts."""
+        ...
+
+    async def delete(self) -> bool:
+        """Delete the queue and all its messages. Returns True if successful."""
+        ...
 
 class Producer(Protocol):
     """
