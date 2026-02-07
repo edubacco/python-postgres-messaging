@@ -45,8 +45,8 @@ class TestDatabaseConfig:
             host="localhost", port=5432, database="testdb", user="testuser", password="testpass"
         )
 
-        with pytest.raises(Exception):  # FrozenInstanceError or AttributeError
-            config.host = "newhost"
+        with pytest.raises(Exception):  # FrozenInstanceError
+            config.host = "newhost"  # type: ignore[misc]
 
     def test_database_config_equality(self):
         """Test database config equality."""
@@ -109,8 +109,8 @@ class TestQueueConfig:
         """Test that queue config is immutable."""
         config = QueueConfig()
 
-        with pytest.raises(Exception):  # FrozenInstanceError or AttributeError
-            config.max_retries = 10
+        with pytest.raises(Exception):  # FrozenInstanceError
+            config.max_retries = 10  # type: ignore[misc]
 
     def test_queue_config_equality(self):
         """Test queue config equality."""
@@ -156,8 +156,8 @@ class TestBrokerConfig:
 
         config = BrokerConfig(database=db_config)
 
-        with pytest.raises(Exception):  # FrozenInstanceError or AttributeError
-            config.enable_metrics = True
+        with pytest.raises(Exception):  # FrozenInstanceError
+            config.enable_metrics = True  # type: ignore[misc]
 
     def test_broker_config_nested_access(self):
         """Test accessing nested configuration."""

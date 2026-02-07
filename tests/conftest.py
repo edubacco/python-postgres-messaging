@@ -5,6 +5,7 @@ Pytest configuration and fixtures for tests.
 import asyncio
 from collections.abc import AsyncGenerator
 from datetime import datetime
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -85,7 +86,7 @@ def sample_message() -> Message:
 
 
 @pytest.fixture
-def sample_message_dict() -> dict:
+def sample_message_dict() -> dict[str, Any]:
     """Create sample message as dict (database row format)."""
     return {
         "id": uuid4(),

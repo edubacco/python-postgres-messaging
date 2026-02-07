@@ -12,16 +12,17 @@ import asyncpg
 from .config import BrokerConfig, DatabaseConfig, QueueConfig
 from .consumer import PostgresConsumer
 from .exceptions import MessagingConnectionError
+from .interfaces import Broker, Consumer, Producer, Queue, Transaction
 from .producer import PostgresProducer
 from .queue import PostgresQueue, create_queue_if_not_exists
 
 if TYPE_CHECKING:
-    from .interfaces import Consumer, Producer, Queue, Transaction
+    pass
 
 logger = logging.getLogger(__name__)
 
 
-class PostgresBroker:
+class PostgresBroker(Broker):
     """
     PostgreSQL-based message broker.
 
@@ -284,7 +285,7 @@ class PostgresBroker:
         await self.disconnect()
 
 
-class PostgresTransaction:
+class PostgresTransaction(Transaction):
     """
     Transaction context for atomic message operations.
 
@@ -304,7 +305,7 @@ class PostgresTransaction:
         self._connection: asyncpg.Connection | None = None
         self._transaction: asyncpg.transaction.Transaction | None = None
 
-    async def __aenter__(self) -> PostgresTransaction:
+    async def __aenter__(self) -> "PostgresTransaction":
         """
         Start transaction.
 

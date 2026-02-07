@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from postgres_messaging.interfaces import Message
 
 
-async def example_basic_usage():
+async def example_basic_usage() -> None:
     """Basic producer and consumer example."""
 
     # Create connection pool
@@ -76,7 +76,7 @@ async def example_basic_usage():
         await pool.close()
 
 
-async def example_with_retry():
+async def example_with_retry() -> None:
     """Example using the with_retry decorator."""
 
     pool = await asyncpg.create_pool(
@@ -106,7 +106,7 @@ async def example_with_retry():
         await pool.close()
 
 
-async def example_message_filtering():
+async def example_message_filtering() -> None:
     """Example using message filtering."""
 
     pool = await asyncpg.create_pool(
@@ -131,7 +131,7 @@ async def example_message_filtering():
         await pool.close()
 
 
-async def example_queue_management():
+async def example_queue_management() -> None:
     """Example of queue operations."""
 
     pool = await asyncpg.create_pool(
@@ -165,7 +165,7 @@ async def example_queue_management():
         await pool.close()
 
 
-async def example_delayed_messages():
+async def example_delayed_messages() -> None:
     """Example of delayed message delivery."""
 
     pool = await asyncpg.create_pool(
@@ -187,7 +187,7 @@ async def example_delayed_messages():
         await pool.close()
 
 
-async def example_transactional_send():
+async def example_transactional_send() -> None:
     """Example of sending messages within a transaction."""
 
     pool = await asyncpg.create_pool(
@@ -215,7 +215,7 @@ async def example_transactional_send():
         await pool.close()
 
 
-async def example_graceful_shutdown():
+async def example_graceful_shutdown() -> None:
     """Example of graceful consumer shutdown."""
 
     pool = await asyncpg.create_pool(

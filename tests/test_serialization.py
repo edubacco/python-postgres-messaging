@@ -3,6 +3,7 @@ Tests for message serialization.
 """
 
 import json
+from typing import Any
 
 import pytest
 
@@ -44,7 +45,7 @@ class TestSerializePayload:
 
     def test_serialize_empty_dict(self):
         """Test serializing empty dictionary."""
-        payload = {}
+        payload: dict[str, Any] = {}
         result = serialize_payload(payload)
 
         assert result == "{}"
@@ -61,13 +62,13 @@ class TestSerializePayload:
     def test_serialize_non_dict_raises_error(self):
         """Test that non-dict input raises TypeError."""
         with pytest.raises(TypeError, match="Payload must be a dict"):
-            serialize_payload("not a dict")
+            serialize_payload("not a dict")  # type: ignore[arg-type]
 
         with pytest.raises(TypeError, match="Payload must be a dict"):
-            serialize_payload([1, 2, 3])
+            serialize_payload([1, 2, 3])  # type: ignore[arg-type]
 
         with pytest.raises(TypeError, match="Payload must be a dict"):
-            serialize_payload(42)
+            serialize_payload(42)  # type: ignore[arg-type]
 
     def test_serialize_non_serializable_raises_error(self):
         """Test that non-JSON-serializable content raises TypeError."""
@@ -139,10 +140,10 @@ class TestDeserializePayload:
     def test_deserialize_invalid_type_raises_error(self):
         """Test that invalid input type raises TypeError."""
         with pytest.raises(TypeError, match="Expected str or dict"):
-            deserialize_payload(42)
+            deserialize_payload(42)  # type: ignore[arg-type]
 
         with pytest.raises(TypeError, match="Expected str or dict"):
-            deserialize_payload([1, 2, 3])
+            deserialize_payload([1, 2, 3])  # type: ignore[arg-type]
 
     def test_roundtrip_serialization(self):
         """Test that serialize -> deserialize preserves data."""

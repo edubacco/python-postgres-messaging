@@ -5,10 +5,11 @@ This module defines the architectural contracts using Protocol classes
 to keep the design flexible and testable.
 """
 
+from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Protocol, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Any, TypedDict, TypeVar
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -64,7 +65,7 @@ class QueueStats(TypedDict):
     dead_letter: int
 
 
-class Queue(Protocol):
+class Queue(ABC):
     """
     Queue abstraction for message organization.
 
@@ -73,38 +74,39 @@ class Queue(Protocol):
     """
 
     @property
+    @abstractmethod
     def name(self) -> str:
         """Queue identifier."""
-        ...
 
+    @abstractmethod
     async def size(self) -> int:
         """Return number of pending messages in queue."""
-        ...
 
+    @abstractmethod
     async def purge(self) -> int:
         """Remove all messages from queue. Returns count of removed messages."""
-        ...
 
+    @abstractmethod
     async def stats(self) -> QueueStats:
         """Return statistics about the queue, including pending, processing, completed, failed, and dead letter message counts."""
-        ...
 
+    @abstractmethod
     async def delete(self) -> bool:
         """Delete the queue and all its messages. Returns True if successful."""
-        ...
 
+    @abstractmethod
     async def exists(self) -> bool:
         """Check if queue exists."""
-        ...
 
 
-class Producer(Protocol):
+class Producer(ABC):
     """
     Message producer abstraction.
 
     Producers send messages to queues with transactional guarantees.
     """
 
+    @abstractmethod
     async def send(self, queue: str, payload: dict[str, Any], *, delay_seconds: int = 0) -> Message:
         """
         Send a message to a queue.
@@ -117,8 +119,8 @@ class Producer(Protocol):
         Returns:
             The created message with assigned ID
         """
-        ...
 
+    @abstractmethod
     async def send_batch(self, queue: str, payloads: list[dict[str, Any]]) -> list[Message]:
         """
         Send multiple messages atomically.
@@ -130,10 +132,9 @@ class Producer(Protocol):
         Returns:
             List of created messages
         """
-        ...
 
 
-class Consumer(Protocol):
+class Consumer(ABC):
     """
     Message consumer abstraction.
 
@@ -141,6 +142,7 @@ class Consumer(Protocol):
     for real-time delivery.
     """
 
+    @abstractmethod
     async def consume(
         self,
         queue: str,
@@ -158,14 +160,13 @@ class Consumer(Protocol):
             prefetch: Number of messages to process concurrently
             visibility_timeout: Seconds before message becomes visible again
         """
-        ...
 
+    @abstractmethod
     async def stop(self) -> None:
         """Gracefully stop consuming messages."""
-        ...
 
 
-class Broker(Protocol):
+class Broker(ABC):
     """
     Message broker abstraction.
 
@@ -173,32 +174,32 @@ class Broker(Protocol):
     connection pooling, queue management, and message lifecycle.
     """
 
+    @abstractmethod
     async def connect(self) -> None:
         """Establish connection to PostgreSQL."""
-        ...
 
+    @abstractmethod
     async def disconnect(self) -> None:
         """Close connection and cleanup resources."""
-        ...
 
+    @abstractmethod
     def producer(self) -> Producer:
         """Create a message producer."""
-        ...
 
+    @abstractmethod
     def consumer(self) -> Consumer:
         """Create a message consumer."""
-        ...
 
+    @abstractmethod
     def queue(self, name: str) -> Queue:
         """Get queue handle by name."""
-        ...
 
+    @abstractmethod
     async def create_queue(self, name: str) -> Queue:
         """Create a new queue if it doesn't exist."""
-        ...
 
 
-class Transaction(Protocol):
+class Transaction(ABC):
     """
     Transaction abstraction for atomic operations.
 
@@ -206,16 +207,16 @@ class Transaction(Protocol):
     ACID guarantees.
     """
 
-    async def __aenter__(self) -> Transaction:
+    @abstractmethod
+    async def __aenter__(self) -> "Transaction":
         """Start transaction."""
-        ...
 
+    @abstractmethod
     async def __aexit__(
         self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: object
     ) -> None:
         """Commit or rollback transaction."""
-        ...
 
+    @abstractmethod
     def producer(self) -> Producer:
         """Get producer within transaction context."""
-        ...

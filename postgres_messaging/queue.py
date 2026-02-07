@@ -5,13 +5,13 @@ Queue implementation for managing message queues.
 from typing import TYPE_CHECKING
 
 from .exceptions import QueueNotFoundError
-from .interfaces import QueueStats
+from .interfaces import Queue, QueueStats
 
 if TYPE_CHECKING:
     import asyncpg
 
 
-class PostgresQueue:
+class PostgresQueue(Queue):
     """
     Queue abstraction for message organization.
 

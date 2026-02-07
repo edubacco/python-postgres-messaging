@@ -3,6 +3,7 @@ Tests for the Producer implementation.
 """
 
 from datetime import datetime
+from typing import Any
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -136,7 +137,7 @@ class TestPostgresProducer:
         """Test that invalid payload in batch raises SerializationError."""
         producer = PostgresProducer(mock_pool)
 
-        payloads = [
+        payloads: list[dict[str, Any]] = [
             {"action": "test1"},
             {"func": lambda x: x},  # Invalid
         ]

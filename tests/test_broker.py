@@ -145,6 +145,7 @@ class TestPostgresBroker:
 
         consumer = broker.consumer()
 
+        assert isinstance(consumer, PostgresConsumer)
         assert consumer._max_retries == broker_config.queue.max_retries
         assert consumer._visibility_timeout == broker_config.queue.visibility_timeout
 

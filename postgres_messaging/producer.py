@@ -9,11 +9,11 @@ from uuid import UUID
 import asyncpg
 
 from .exceptions import QueueNotFoundError, SerializationError
-from .interfaces import Message, MessageStatus
+from .interfaces import Message, MessageStatus, Producer
 from .serialization import deserialize_payload, serialize_payload
 
 
-class PostgresProducer:
+class PostgresProducer(Producer):
     """
     Producer implementation using PostgreSQL.
 

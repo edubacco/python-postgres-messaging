@@ -20,7 +20,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-async def example_with_broker():
+async def example_with_broker() -> None:
     """Complete example using the broker abstraction."""
 
     # Method 1: Create broker from config
@@ -124,7 +124,7 @@ async def example_with_broker():
         await broker.disconnect()
 
 
-async def example_with_transactions():
+async def example_with_transactions() -> None:
     """Example using transactions for atomic operations."""
 
     # Method 2: Create broker from URL
@@ -213,7 +213,7 @@ async def example_with_context_manager() -> None:
     # Broker automatically disconnected here
 
 
-async def example_delayed_and_retry():
+async def example_delayed_and_retry() -> None:
     """Example showing delayed messages and retry behavior."""
 
     async with await create_broker_from_url(

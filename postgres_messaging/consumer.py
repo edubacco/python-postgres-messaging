@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from .exceptions import MessageProcessingError
+from .interfaces import Consumer
 from .producer import _row_to_message
 
 if TYPE_CHECKING:
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class PostgresConsumer:
+class PostgresConsumer(Consumer):
     """
     Consumer implementation using PostgreSQL LISTEN/NOTIFY.
 
