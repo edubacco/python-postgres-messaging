@@ -12,9 +12,7 @@ class TestProducerConsumer:
     """Test producer and consumer integration."""
 
     @pytest.mark.asyncio
-    async def test_send_and_receive_message(
-        self, broker: PostgresBroker, clean_queue: str
-    ) -> None:
+    async def test_send_and_receive_message(self, broker: PostgresBroker, clean_queue: str) -> None:
         """Test sending and receiving a message."""
         producer = broker.producer()
         consumer = broker.consumer()
@@ -31,11 +29,12 @@ class TestProducerConsumer:
 
         # Receive message
         received = []
+
         async def handler(msg):
             received.append(msg)
 
         task = asyncio.create_task(consumer.consume(queue=clean_queue, handler=handler))
-        
+
         # Wait for message
         for _ in range(20):
             if len(received) > 0:
@@ -50,9 +49,7 @@ class TestProducerConsumer:
         assert received[0].payload == {"order_id": 123, "status": "pending"}
 
     @pytest.mark.asyncio
-    async def test_send_batch_messages(
-        self, broker: PostgresBroker, clean_queue: str
-    ) -> None:
+    async def test_send_batch_messages(self, broker: PostgresBroker, clean_queue: str) -> None:
         """Test sending batch of messages."""
         producer = broker.producer()
         consumer = broker.consumer()
@@ -71,11 +68,12 @@ class TestProducerConsumer:
 
         # Receive all messages
         received = []
+
         async def handler(msg):
             received.append(msg)
 
         task = asyncio.create_task(consumer.consume(queue=clean_queue, handler=handler))
-        
+
         # Wait for messages
         for _ in range(20):
             if len(received) == 3:
@@ -98,18 +96,19 @@ class TestProducerConsumer:
 
         # Should not be available immediately
         received = []
+
         async def handler(msg):
             received.append(msg)
 
         task = asyncio.create_task(consumer.consume(queue=clean_queue, handler=handler))
-        
+
         # Wait a bit, should still be 0
         await asyncio.sleep(0.5)
         assert len(received) == 0
 
         # Wait for delay
         await asyncio.sleep(2.0)
-        
+
         # Should be available now
         for _ in range(20):
             if len(received) > 0:
@@ -136,6 +135,7 @@ class TestProducerConsumer:
         # Handler that fails the first time
         attempts = 0
         received = []
+
         async def handler(msg):
             nonlocal attempts
             attempts += 1
@@ -143,18 +143,18 @@ class TestProducerConsumer:
                 raise ValueError("First attempt fails")
             received.append(msg)
 
-        # Use small visibility timeout for faster retry in test if possible, 
+        # Use small visibility timeout for faster retry in test if possible,
         # but here we rely on the default or what's configured.
         # Actually fail_message uses backoff.
-        
+
         task = asyncio.create_task(consumer.consume(queue=clean_queue, handler=handler))
-        
-        # Wait for retry (exponential backoff might be slow, 
+
+        # Wait for retry (exponential backoff might be slow,
         # let's see how fail_message is implemented)
         # available_at = NOW() + (p_backoff_seconds * POWER(2, attempt - 1) || ' seconds')::INTERVAL
         # Default backoff is 60s. That's too long for a test.
         # I might need to adjust the test or the backoff for testing.
-        
+
         # For now, let's just wait a bit and see if we can at least confirm the first failure happened.
         await asyncio.sleep(1.0)
         assert attempts == 1
@@ -196,7 +196,7 @@ class TestMessageHandler:
 
         # Process messages
         task = asyncio.create_task(consumer.consume(queue=clean_queue, handler=handler))
-        
+
         for _ in range(20):
             if len(processed_messages) == 3:
                 break
@@ -221,6 +221,7 @@ class TestMessageHandler:
         consumer = broker.consumer()
 
         attempts = 0
+
         async def failing_handler(msg):
             nonlocal attempts
             attempts += 1
@@ -231,7 +232,7 @@ class TestMessageHandler:
 
         # Process with failing handler
         task = asyncio.create_task(consumer.consume(queue=clean_queue, handler=failing_handler))
-        
+
         await asyncio.sleep(0.5)
         assert attempts >= 1
 

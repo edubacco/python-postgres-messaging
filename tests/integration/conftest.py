@@ -8,7 +8,7 @@ from postgres_messaging import PostgresBroker, create_broker_from_url
 
 
 @pytest.fixture
-async def broker() -> AsyncGenerator[PostgresBroker, None]:
+async def broker() -> AsyncGenerator[PostgresBroker]:
     """Create a connected broker for integration tests."""
     test_url = "postgresql://testuser:testpass@localhost:5434/testdb"
 
@@ -24,7 +24,7 @@ async def broker() -> AsyncGenerator[PostgresBroker, None]:
 
 
 @pytest.fixture
-async def clean_queue(broker: PostgresBroker) -> AsyncGenerator[str, None]:
+async def clean_queue(broker: PostgresBroker) -> AsyncGenerator[str]:
     """Create a clean test queue and clean it up after the test."""
     queue_name = "test_queue"
 

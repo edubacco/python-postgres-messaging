@@ -1,7 +1,7 @@
 """Integration tests for queue operations."""
 
+
 import pytest
-import asyncio
 
 from postgres_messaging import PostgresBroker, list_queues
 
@@ -34,9 +34,7 @@ class TestQueueOperations:
         """Test creating queue with custom settings."""
         queue_name = "custom_queue"
 
-        queue = await broker.create_queue(
-            queue_name, max_retries=5, visibility_timeout=60
-        )
+        queue = await broker.create_queue(queue_name, max_retries=5, visibility_timeout=60)
 
         assert queue.name == queue_name
 

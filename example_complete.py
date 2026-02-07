@@ -184,7 +184,7 @@ async def example_with_transactions():
         await broker.disconnect()
 
 
-async def example_with_context_manager():
+async def example_with_context_manager() -> None:
     """Example using broker as context manager."""
 
     config = BrokerConfig(

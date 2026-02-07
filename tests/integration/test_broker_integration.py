@@ -45,7 +45,7 @@ class TestBrokerConnection:
                 database="testdb",
                 user="testuser",
                 password="testpass",
-                port=5434
+                port=5434,
             )
         )
 

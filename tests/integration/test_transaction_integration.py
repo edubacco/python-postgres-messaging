@@ -1,6 +1,7 @@
 """Integration tests for transaction operations."""
 
 import asyncio
+
 import pytest
 
 from postgres_messaging import PostgresBroker
@@ -38,11 +39,11 @@ class TestTransactions:
             # Use separate consumers for separate queues
             consumer1 = broker.consumer()
             consumer2 = broker.consumer()
-            
+
             # Start consumers in background and wait a bit
             t1 = asyncio.create_task(consumer1.consume(queue="tx_queue_1", handler=handler_1))
             t2 = asyncio.create_task(consumer2.consume(queue="tx_queue_2", handler=handler_2))
-            
+
             # Wait for messages to be processed
             for _ in range(20):
                 if len(received_1) > 0 and len(received_2) > 0:
@@ -76,19 +77,18 @@ class TestTransactions:
             with pytest.raises(ValueError):
                 async with broker.transaction() as tx:
                     producer = tx.producer()
-                    await producer.send(
-                        queue="tx_rollback_queue", payload={"order": "X"}
-                    )
+                    await producer.send(queue="tx_rollback_queue", payload={"order": "X"})
                     raise ValueError("Simulated error")
 
             # Verify no messages were committed
             received = []
+
             async def handler(msg):
                 received.append(msg)
 
             consumer = broker.consumer()
             task = asyncio.create_task(consumer.consume(queue="tx_rollback_queue", handler=handler))
-            
+
             # Wait a bit to ensure no message is received
             await asyncio.sleep(0.5)
             await consumer.stop()
@@ -112,18 +112,17 @@ class TestTransactions:
             async with broker.transaction() as tx:
                 producer = tx.producer()
                 for i in range(5):
-                    await producer.send(
-                        queue="tx_multi_queue", payload={"order": i}
-                    )
+                    await producer.send(queue="tx_multi_queue", payload={"order": i})
 
             # Verify all messages were committed
             received = []
+
             async def handler(msg):
                 received.append(msg)
 
             consumer = broker.consumer()
             task = asyncio.create_task(consumer.consume(queue="tx_multi_queue", handler=handler))
-            
+
             # Wait for all messages
             for _ in range(20):
                 if len(received) == 5:

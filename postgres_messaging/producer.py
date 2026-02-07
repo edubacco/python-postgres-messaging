@@ -10,7 +10,7 @@ import asyncpg
 
 from .exceptions import QueueNotFoundError, SerializationError
 from .interfaces import Message, MessageStatus
-from .serialization import serialize_payload, deserialize_payload
+from .serialization import deserialize_payload, serialize_payload
 
 
 class PostgresProducer:
