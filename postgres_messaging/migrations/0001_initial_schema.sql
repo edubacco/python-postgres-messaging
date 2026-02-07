@@ -1,24 +1,32 @@
 -- PostgreSQL Messaging Library Schema
 -- Supports message persistence, LISTEN/NOTIFY, and concurrent consumers
 
+-- Create schema
+CREATE SCHEMA postgres_messaging;
+SET search_path TO postgres_messaging;
+
+-- Schema Versioning Table
+CREATE TABLE schema_info (
+    version INTEGER PRIMARY KEY,
+    applied_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
 -- Enable UUID generation
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
+-- Initial versioning logic handled in this file
+
 -- Message status enum type
-DO $$ BEGIN
-    CREATE TYPE message_status AS ENUM (
-        'pending',
-        'processing',
-        'completed',
-        'failed',
-        'dead_letter'
-    );
-EXCEPTION
-    WHEN duplicate_object THEN null;
-END $$;
+CREATE TYPE message_status AS ENUM (
+    'pending',
+    'processing',
+    'completed',
+    'failed',
+    'dead_letter'
+);
 
 -- Queues metadata table
-CREATE TABLE IF NOT EXISTS queues (
+CREATE TABLE queues (
     name VARCHAR(255) PRIMARY KEY,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     max_retries INTEGER NOT NULL DEFAULT 3,
@@ -31,7 +39,7 @@ CREATE TABLE IF NOT EXISTS queues (
 );
 
 -- Main messages table
-CREATE TABLE IF NOT EXISTS messages (
+CREATE TABLE messages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     queue VARCHAR(255) NOT NULL,
     payload JSONB NOT NULL,
@@ -48,14 +56,14 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 
 -- Indexes for efficient queries
-CREATE INDEX IF NOT EXISTS idx_messages_queue_status_available
+CREATE INDEX idx_messages_queue_status_available
     ON messages (queue, status, available_at)
     WHERE status IN ('pending', 'failed');
 
-CREATE INDEX IF NOT EXISTS idx_messages_created_at
+CREATE INDEX idx_messages_created_at
     ON messages (created_at DESC);
 
-CREATE INDEX IF NOT EXISTS idx_messages_queue_created
+CREATE INDEX idx_messages_queue_created
     ON messages (queue, created_at DESC);
 
 -- Trigger function to notify consumers on new messages
@@ -75,8 +83,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- Trigger on INSERT to notify waiting consumers
-DROP TRIGGER IF EXISTS trigger_notify_message ON messages;
 CREATE TRIGGER trigger_notify_message
     AFTER INSERT ON messages
     FOR EACH ROW
@@ -107,12 +113,12 @@ BEGIN
         available_at = NOW() + (p_visibility_timeout || ' seconds')::INTERVAL,
         processed_at = NOW()
     WHERE messages.id = (
-        SELECT messages.id
-        FROM messages
-        WHERE messages.queue = p_queue
-          AND messages.status IN ('pending', 'failed')
-          AND messages.available_at <= NOW()
-        ORDER BY messages.created_at ASC
+        SELECT m.id
+        FROM messages m
+        WHERE m.queue = p_queue
+          AND m.status IN ('pending', 'failed')
+          AND m.available_at <= NOW()
+        ORDER BY m.created_at ASC
         FOR UPDATE SKIP LOCKED
         LIMIT 1
     )

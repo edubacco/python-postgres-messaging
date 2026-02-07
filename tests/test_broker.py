@@ -232,6 +232,15 @@ class TestPostgresBroker:
 
         mock_conn = AsyncMock()
         mock_conn.execute = AsyncMock()
+        mock_conn.fetch = AsyncMock(return_value=[])  # No migrations applied
+
+        # Setup transaction mock
+        mock_tx = AsyncMock()
+        mock_tx.__aenter__ = AsyncMock(return_value=mock_tx)
+        mock_tx.__aexit__ = AsyncMock(return_value=None)
+        mock_conn.transaction = Mock(return_value=mock_tx)
+
+        # Setup connection acquisition context manager
         mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
         mock_conn.__aexit__ = AsyncMock(return_value=None)
 
@@ -239,12 +248,22 @@ class TestPostgresBroker:
         mock_pool.acquire = Mock(return_value=mock_conn)
         broker._pool = mock_pool
 
-        schema_content = "CREATE TABLE test;"
+        # Mock migration file discovery
+        migration_file = MagicMock()
+        migration_file.name = "0001_initial.sql"
+        migration_file.read_text.return_value = "CREATE TABLE test;"
 
-        with patch("pathlib.Path.read_text", return_value=schema_content):
+        with (
+            patch("pathlib.Path.exists", return_value=True),
+            patch("pathlib.Path.glob", return_value=[migration_file]),
+        ):
             await broker.initialize_schema()
 
-        mock_conn.execute.assert_called_once_with(schema_content)
+        # Should execute the migration SQL and record it
+        mock_conn.execute.assert_any_call("CREATE TABLE test;")
+        mock_conn.execute.assert_any_call(
+            "INSERT INTO postgres_messaging.schema_info (version) VALUES ($1)", 1
+        )
 
     @pytest.mark.asyncio
     async def test_health_check_returns_status(self, broker_config):

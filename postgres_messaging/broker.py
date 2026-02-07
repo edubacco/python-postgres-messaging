@@ -3,8 +3,7 @@ Broker implementation for managing messaging infrastructure.
 """
 
 import logging
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from urllib.parse import urlparse
 
 import asyncpg
@@ -13,11 +12,9 @@ from .config import BrokerConfig, DatabaseConfig, QueueConfig
 from .consumer import PostgresConsumer
 from .exceptions import MessagingConnectionError
 from .interfaces import Broker, Consumer, Producer, Queue, Transaction
+from .migrations import MigrationManager
 from .producer import PostgresProducer
 from .queue import PostgresQueue, create_queue_if_not_exists
-
-if TYPE_CHECKING:
-    pass
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +66,9 @@ class PostgresBroker(Broker):
                 max_size=db_config.pool_size,
                 timeout=db_config.pool_timeout,
                 command_timeout=60,
+                server_settings={
+                    "search_path": "postgres_messaging",
+                },
             )
 
             # Test connection
@@ -210,23 +210,18 @@ class PostgresBroker(Broker):
         """
         Initialize database schema.
 
-        Creates tables, indexes, functions, and triggers if they don't exist.
-        This is idempotent and safe to call multiple times.
+        Detects and runs all pending migrations.
+        This is safe to call multiple times.
 
         Raises:
             RuntimeError: If broker is not connected
         """
         pool = self._ensure_connected()
 
-        logger.info("Initializing database schema")
+        logger.info("Initializing database schema via migrations")
 
-        async with pool.acquire() as conn:
-            # Read schema file
-            schema_path = Path(__file__).parent / "schema.sql"
-            schema_sql = schema_path.read_text()
-
-            # Execute schema
-            await conn.execute(schema_sql)
+        manager = MigrationManager(pool)
+        await manager.run_migrations()
 
         logger.info("Database schema initialized successfully")
 
@@ -305,7 +300,7 @@ class PostgresTransaction(Transaction):
         self._connection: asyncpg.Connection | None = None
         self._transaction: asyncpg.transaction.Transaction | None = None
 
-    async def __aenter__(self) -> "PostgresTransaction":
+    async def __aenter__(self) -> PostgresTransaction:
         """
         Start transaction.
 

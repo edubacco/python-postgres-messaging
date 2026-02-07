@@ -10,6 +10,7 @@ A simple, typed Python messaging library using PostgreSQL as both broker and per
 - **Reliable**: ACID transactions and automatic retries
 - **Async**: Built on asyncio for concurrent processing
 - **Functional**: Immutable messages and pure functions
+- **Isolated**: Uses a dedicated `postgres_messaging` schema to avoid conflicts with your main application tables
 
 ## Architecture
 

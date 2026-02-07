@@ -1,6 +1,5 @@
 """Integration tests for queue operations."""
 
-
 import pytest
 
 from postgres_messaging import PostgresBroker, list_queues

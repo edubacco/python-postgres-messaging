@@ -168,46 +168,6 @@ Run it:
 python test_connection.py
 ```
 
-## Troubleshooting
-
-### Connection Issues
-
-**Problem**: `Cannot connect to PostgreSQL`
-
-**Solutions**:
-- Check PostgreSQL is running: `pg_isready`
-- Verify connection details
-- Check firewall settings
-- Ensure PostgreSQL accepts connections from your host
-
-### Permission Issues
-
-**Problem**: `permission denied for table messages`
-
-**Solution**: Grant necessary permissions:
-
-```sql
-GRANT ALL PRIVILEGES ON DATABASE messaging TO postgres;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO postgres;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO postgres;
-```
-
-### Schema Issues
-
-**Problem**: `relation "messages" does not exist`
-
-**Solution**: Initialize the schema:
-
-```python
-await broker.initialize_schema()
-```
-
-Or manually:
-
-```bash
-psql -U postgres -d messaging -f schema.sql
-```
-
 ## Development Setup
 
 ### Install Dev Dependencies

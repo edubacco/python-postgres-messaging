@@ -208,7 +208,7 @@ class Transaction(ABC):
     """
 
     @abstractmethod
-    async def __aenter__(self) -> "Transaction":
+    async def __aenter__(self) -> Transaction:
         """Start transaction."""
 
     @abstractmethod
