@@ -130,7 +130,7 @@ class TestProducerConsumer:
         consumer = broker.consumer()
 
         # Send message
-        message = await producer.send(queue=clean_queue, payload={"test": "retry"})
+        await producer.send(queue=clean_queue, payload={"test": "retry"})
 
         # Handler that fails the first time
         attempts = 0
@@ -155,7 +155,8 @@ class TestProducerConsumer:
         # Default backoff is 60s. That's too long for a test.
         # I might need to adjust the test or the backoff for testing.
 
-        # For now, let's just wait a bit and see if we can at least confirm the first failure happened.
+        # For now, let's just wait a bit and see if we can at least confirm
+        # the first failure happened.
         await asyncio.sleep(1.0)
         assert attempts == 1
         assert len(received) == 0

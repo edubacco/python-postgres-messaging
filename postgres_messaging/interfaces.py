@@ -88,7 +88,11 @@ class Queue(ABC):
 
     @abstractmethod
     async def stats(self) -> QueueStats:
-        """Return statistics about the queue, including pending, processing, completed, failed, and dead letter message counts."""
+        """
+        Return statistics about the queue.
+
+        Includes pending, processing, completed, failed, and dead letter message counts.
+        """
 
     @abstractmethod
     async def delete(self) -> bool:

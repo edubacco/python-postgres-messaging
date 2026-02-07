@@ -119,7 +119,6 @@ class TestQueueOperations:
         """Test getting queue statistics."""
         queue = broker.queue(clean_queue)
         producer = broker.producer()
-        consumer = broker.consumer()
 
         # Add messages in different states
         await producer.send_batch(

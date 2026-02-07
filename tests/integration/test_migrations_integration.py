@@ -1,4 +1,3 @@
-
 import asyncpg
 import pytest
 
@@ -26,7 +25,12 @@ async def test_migration_manager_flow():
         # Verify schema_info DOES NOT EXIST yet (it's created by the first migration)
         async with pool.acquire() as conn:
             exists = await conn.fetchval(
-                "SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'postgres_messaging' AND table_name = 'schema_info')"
+                """
+                SELECT EXISTS (
+                    SELECT FROM information_schema.tables
+                    WHERE table_schema = 'postgres_messaging' AND table_name = 'schema_info'
+                )
+                """
             )
             assert exists is False
 
@@ -47,7 +51,12 @@ async def test_migration_manager_flow():
         async with pool.acquire() as conn:
             # Table from 0001
             messages_exists = await conn.fetchval(
-                "SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'postgres_messaging' AND table_name = 'messages')"
+                """
+                SELECT EXISTS (
+                    SELECT FROM information_schema.tables
+                    WHERE table_schema = 'postgres_messaging' AND table_name = 'messages'
+                )
+                """
             )
             assert messages_exists is True
 

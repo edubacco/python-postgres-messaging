@@ -44,6 +44,7 @@ class PostgresConsumer(Consumer):
         self._running = False
         self._tasks: set[asyncio.Task[None]] = set()
         self._listen_connection: asyncpg.Connection | None = None
+        self._listening_queues: dict[str, Callable[..., None]] = {}
 
     async def consume(
         self,
@@ -76,10 +77,10 @@ class PostgresConsumer(Consumer):
             self._listen_connection = await self._pool.acquire()
 
             # Subscribe to queue notifications
-            await self._listen_connection.add_listener(
-                f"queue:{queue}",
-                lambda *args: None,  # Notifications trigger fetch, no need to parse
-            )
+            channel = f"queue:{queue}"
+            callback = lambda *args: None
+            await self._listen_connection.add_listener(channel, callback)
+            self._listening_queues[channel] = callback
 
             # Semaphore to limit concurrent processing
             semaphore = asyncio.Semaphore(prefetch)
@@ -230,6 +231,15 @@ class PostgresConsumer(Consumer):
         """Release resources and close connections."""
         if self._listen_connection:
             try:
+                # Remove all listeners before releasing the connection
+                # This prevents asyncpg.InterfaceWarning
+                for channel, callback in list(self._listening_queues.items()):
+                    try:
+                        await self._listen_connection.remove_listener(channel, callback)
+                    except Exception:
+                        pass
+                self._listening_queues.clear()
+
                 await self._pool.release(self._listen_connection)
             except Exception as e:
                 logger.error(f"Error releasing connection: {e}")

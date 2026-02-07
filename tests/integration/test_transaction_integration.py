@@ -1,10 +1,14 @@
 """Integration tests for transaction operations."""
 
+from __future__ import annotations
+
 import asyncio
+from typing import TYPE_CHECKING
 
 import pytest
 
-from postgres_messaging import PostgresBroker
+if TYPE_CHECKING:
+    from postgres_messaging import PostgresBroker
 
 
 class TestTransactions:
@@ -74,7 +78,7 @@ class TestTransactions:
 
         try:
             # Try to send messages in transaction but raise error
-            with pytest.raises(ValueError):
+            with pytest.raises(ValueError, match="Simulated error"):
                 async with broker.transaction() as tx:
                     producer = tx.producer()
                     await producer.send(queue="tx_rollback_queue", payload={"order": "X"})
