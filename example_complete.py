@@ -202,7 +202,9 @@ async def example_with_context_manager() -> None:
 
         # Send message
         producer = broker.producer()
-        msg = await producer.send(queue="tasks", payload={"task": "cleanup", "priority": "low"})
+        msg = await producer.send(
+            queue="tasks", payload={"task": "cleanup", "category": "maintenance"}
+        )
 
         logger.info(f"Sent message {msg.id}")
 

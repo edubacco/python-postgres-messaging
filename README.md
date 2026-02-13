@@ -262,12 +262,7 @@ See [tests/README.md](tests/README.md) for detailed testing documentation.
 ## Next Steps
 
 Optional enhancements:
-1. ✅ ~~Add comprehensive test suite~~ (Complete!)
-2. Add metrics and observability
-3. Add message priority support
-4. Add message filtering at database level
-5. Add compression for large payloads
-6. Add partitioning for high scale
+- Add metrics and observability
 
 ## Requirements
 

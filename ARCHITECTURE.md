@@ -215,10 +215,5 @@ await consumer.consume(
 
 ## Future Considerations
 
-- Message priority
 - Scheduled/delayed messages
-- Message filtering
 - Metrics and observability
-- Multi-queue transactions
-- Partitioning for scale
-- Compression for large payloads

@@ -37,7 +37,7 @@ class TestPostgresProducer:
         # Verify database call
         mock_pool.fetchrow.assert_called_once()
         call_args = mock_pool.fetchrow.call_args[0]
-        assert "INSERT INTO messages" in call_args[0]
+        assert "INSERT INTO postgres_messaging.messages" in call_args[0]
         assert call_args[1] == "test_queue"
 
     @pytest.mark.asyncio

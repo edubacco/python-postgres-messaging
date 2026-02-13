@@ -114,10 +114,10 @@ async def example_message_filtering() -> None:
     )
 
     try:
-        # Only process high-priority messages
-        @filter_messages(lambda msg: msg.payload.get("priority") == "high")
-        async def handle_high_priority(message: Message) -> None:
-            print(f"Processing high priority: {message.payload}")
+        # Only process orders
+        @filter_messages(lambda msg: msg.payload.get("type") == "order")
+        async def handle_orders(message: Message) -> None:
+            print(f"Processing order: {message.payload}")
 
         # Only process messages for specific user
         @filter_messages(lambda msg: msg.payload.get("user_id") == 42)
@@ -125,7 +125,7 @@ async def example_message_filtering() -> None:
             print(f"Processing for user 42: {message.payload}")
 
         consumer = PostgresConsumer(pool)
-        await consumer.consume(queue="tasks", handler=handle_high_priority, prefetch=5)
+        await consumer.consume(queue="tasks", handler=handle_orders, prefetch=5)
 
     finally:
         await pool.close()

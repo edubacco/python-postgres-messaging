@@ -3,6 +3,7 @@ Producer implementation for sending messages to queues.
 """
 
 from datetime import UTC, datetime, timedelta
+from textwrap import dedent
 from typing import Any
 from uuid import UUID
 
@@ -56,17 +57,25 @@ class PostgresProducer(Producer):
         if delay_seconds > 0:
             available_at += timedelta(seconds=delay_seconds)
 
-        query = """
-            INSERT INTO messages (queue, payload, status, available_at, created_at)
+        query = dedent(
+            """
+            INSERT INTO postgres_messaging.messages (
+                queue, payload, status, available_at, created_at
+            )
             VALUES ($1, $2, $3, $4, NOW())
             RETURNING id, queue, payload, status, attempt, created_at, available_at, error
-        """
+            """
+        )
 
         conn = self._connection or self._pool
 
         try:
             row = await conn.fetchrow(
-                query, queue, serialized_payload, MessageStatus.PENDING.value, available_at
+                query,
+                queue,
+                serialized_payload,
+                MessageStatus.PENDING.value,
+                available_at,
             )
         except asyncpg.exceptions.ForeignKeyViolationError as e:
             raise QueueNotFoundError(f"Queue '{queue}' does not exist") from e
@@ -100,11 +109,15 @@ class PostgresProducer(Producer):
         except (TypeError, ValueError) as e:
             raise SerializationError(f"Cannot serialize payload: {e}") from e
 
-        query = """
-            INSERT INTO messages (queue, payload, status, created_at, available_at)
+        query = dedent(
+            """
+            INSERT INTO postgres_messaging.messages (
+                queue, payload, status, created_at, available_at
+            )
             SELECT $1, unnest($2::jsonb[]), $3, NOW(), NOW()
             RETURNING id, queue, payload, status, attempt, created_at, available_at, error
-        """
+            """
+        )
 
         conn = self._connection or self._pool
 

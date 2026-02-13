@@ -3,8 +3,9 @@ Consumer implementation for processing messages from queues.
 """
 
 import asyncio
+import contextlib
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from .exceptions import MessageProcessingError
@@ -78,7 +79,10 @@ class PostgresConsumer(Consumer):
 
             # Subscribe to queue notifications
             channel = f"queue:{queue}"
-            callback = lambda *args: None
+
+            def callback(*args: Any) -> None:
+                pass
+
             await self._listen_connection.add_listener(channel, callback)
             self._listening_queues[channel] = callback
 
@@ -234,10 +238,8 @@ class PostgresConsumer(Consumer):
                 # Remove all listeners before releasing the connection
                 # This prevents asyncpg.InterfaceWarning
                 for channel, callback in list(self._listening_queues.items()):
-                    try:
+                    with contextlib.suppress(Exception):
                         await self._listen_connection.remove_listener(channel, callback)
-                    except Exception:
-                        pass
                 self._listening_queues.clear()
 
                 await self._pool.release(self._listen_connection)
@@ -302,8 +304,8 @@ def filter_messages(
         Decorator that filters messages based on predicate
 
     Example:
-        @filter_messages(lambda msg: msg.payload.get('priority') == 'high')
-        async def handle_high_priority(message: Message) -> None:
+        @filter_messages(lambda msg: msg.payload.get('type') == 'order')
+        async def handle_orders(message: Message) -> None:
             ...
     """
 
