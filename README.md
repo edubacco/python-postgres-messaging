@@ -1,276 +1,112 @@
 # PostgreSQL Messaging Library
 
-A simple, typed Python messaging library using PostgreSQL as both broker and persistence layer.
+A simple, typed Python messaging library using PostgreSQL as both broker and persistence layer. Built for high reliability, real-time delivery, and developer productivity.
 
-## Features
+---
 
-- **Type-Safe**: Full type hints and Protocol-based interfaces
-- **Real-Time**: Uses PostgreSQL LISTEN/NOTIFY (no polling)
-- **Simple**: Minimal abstractions, easy to understand
-- **Reliable**: ACID transactions and automatic retries
-- **Async**: Built on asyncio for concurrent processing
-- **Functional**: Immutable messages and pure functions
-- **Isolated**: Uses a dedicated `postgres_messaging` schema to avoid conflicts with your main application tables
+## 🤖 Agent Guidelines
+- **Code Style**: Senior developer level. Keep it simple, clean, and maintainable.
+- **Type Safety**: Mandatory strict typing for all functions and variables.
+- **Approach**: Prefer functional programming and immutability (frozen dataclasses).
+- **Testing**: 
+    - **Unit Tests**: Check every edge case using mocks (fast).
+    - **Integration Tests**: Focus on happy paths and major failure modes with a real database.
+- **Complexity**: Avoid needless abstractions. Map logic directly to PostgreSQL features.
 
-## Architecture
+---
 
-The library is designed around clear, typed interfaces:
+## 🏗️ Architecture & Flow
 
-- **Message**: Immutable data structure with payload and metadata
-- **Queue**: Named channel for message organization
-- **Producer**: Sends messages to queues
-- **Consumer**: Processes messages with handlers
-- **Broker**: Manages connections and lifecycle
-- **Transaction**: Atomic operations with ACID guarantees
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed design documentation.
-
-## Core Interfaces
-
-```python
-# interfaces.py - All architectural contracts
-from typing import Protocol, Callable, Awaitable
-
-class Producer(Protocol):
-    async def send(self, queue: str, payload: dict) -> Message: ...
-    async def send_batch(self, queue: str, payloads: list[dict]) -> list[Message]: ...
-
-class Consumer(Protocol):
-    async def consume(self, queue: str, handler: MessageHandler) -> None: ...
-    async def stop(self) -> None: ...
-
-class Broker(Protocol):
-    async def connect(self) -> None: ...
-    async def disconnect(self) -> None: ...
-    def producer(self) -> Producer: ...
-    def consumer(self) -> Consumer: ...
-    def queue(self, name: str) -> Queue: ...
+### Component Overview
+```
+┌───────────────────────────┐      ┌──────────────┐      ┌──────────────┐
+│     Application Layer     │ ───► │   Producer   │ ───► │  PostgreSQL  │
+│ (Handlers & Logic)        │ ◄─── │   Consumer   │ ◄─── │   (Broker)   │
+└───────────────────────────┘      └──────────────┘      └──────────────┘
 ```
 
-## Quick Start
+### Core Flow
+1. **Send**: Producer inserts row into `messages` table (status=PENDING).
+2. **Notify**: PostgreSQL trigger fires `NOTIFY` on the queue channel.
+3. **Listen**: Consumer `LISTEN`s for notifications (no polling).
+4. **Process**: Consumer fetches message using `FOR UPDATE SKIP LOCKED`, sets status=PROCESSING.
+5. **Complete**: Handler succeeds -> status=COMPLETED.
+6. **Retry**: Handler fails -> Increment attempt, apply backoff, set `available_at`.
+7. **DLQ**: After `max_retries` -> move to dead-letter queue.
 
-### Installation
+---
 
+## 🚀 Quick Start
+
+### 1. Prerequisites
+- Python 3.14+ (managed via `asdf`)
+- PostgreSQL 14+
+- Poetry for dependency management
+
+### 2. Installation
 ```bash
-# Install dependencies with poetry
+asdf install
 poetry install
-
-# Activate virtualenv
 poetry shell
 ```
 
-See [SETUP.md](SETUP.md) for detailed setup instructions.
-
-### Basic Usage
-
+### 3. Usage Example
 ```python
-import asyncio
-from broker import create_broker_from_url
-from interfaces import Message
+from postgres_messaging import create_broker_from_url
 
 async def main():
-    # Connect to database
-    broker = await create_broker_from_url(
-        "postgresql://postgres:secret@localhost:5432/messaging"
-    )
-
-    # Initialize schema (idempotent)
+    broker = await create_broker_from_url("postgresql://user:pass@localhost/db")
     await broker.initialize_schema()
-
-    # Create queue
-    await broker.create_queue("tasks")
-
-    # Send message
+    
+    # Send
     producer = broker.producer()
-    msg = await producer.send(
-        queue="tasks",
-        payload={"action": "process", "data": 42}
-    )
-    print(f"Sent message: {msg.id}")
-
-    # Consume messages
-    async def handle_task(message: Message) -> None:
-        print(f"Processing: {message.payload}")
-        # Do work here...
-
+    await producer.send("tasks", {"data": 42})
+    
+    # Consume
+    async def handler(msg): print(msg.payload)
     consumer = broker.consumer()
-    await consumer.consume(
-        queue="tasks",
-        handler=handle_task,
-        prefetch=5  # Process up to 5 messages concurrently
-    )
-
-asyncio.run(main())
+    await consumer.consume("tasks", handler)
 ```
 
-### Using Transactions
+---
 
-```python
-# All messages sent atomically
-async with broker.transaction() as tx:
-    producer = tx.producer()
+## 🛠️ Developer Workflow
 
-    await producer.send(queue="orders", payload={...})
-    await producer.send(queue="emails", payload={...})
-    await producer.send(queue="inventory", payload={...})
+### Commands
+- **Lint**: `./scripts/lint.sh` (Ruff + Mypy)
+- **Format**: `./scripts/format.sh` (Ruff auto-fix)
+- **Unit Tests**: `./run_tests.sh` (Mocked, fast)
+- **Integration Tests**: `./run_integration_tests.sh` (Requires Postgres)
 
-    # If exception occurs, all messages are rolled back
-```
+### Project Structure
+- `postgres_messaging/`: Core package (interfaces, broker, producer, consumer).
+- `schema.sql`: Database schema and triggers.
+- `examples/`: Comprehensive usage patterns.
+- `tests/`: Unit and integration test suites.
 
-## Project Structure
+---
 
-```
-.
-├── postgres_messaging/    # Main package
-│   ├── __init__.py        # Package exports
-│   ├── interfaces.py      # Core Protocol definitions
-│   ├── config.py          # Configuration types
-│   ├── exceptions.py      # Exception hierarchy
-│   ├── broker.py          # Broker implementation ✓
-│   ├── producer.py        # Producer implementation ✓
-│   ├── consumer.py        # Consumer implementation ✓
-│   ├── queue.py           # Queue implementation ✓
-│   └── serialization.py   # Message serialization ✓
-├── schema.sql             # Database schema ✓
-├── ARCHITECTURE.md        # Detailed design docs
-├── README.md              # This file
-├── SETUP.md               # Setup guide
-├── examples.py            # Usage examples
-├── example_complete.py    # End-to-end example
-├── .tool-versions         # Python & Poetry versions (asdf)
-├── pyproject.toml         # Poetry configuration
-└── poetry.lock            # Locked dependencies
-```
+## 📖 API & Features
 
-## Design Principles
+### Core Interfaces
+- **Broker**: Lifecycle and factory for producers/consumers.
+- **Producer**: Atomic single/batch sends, optional `delay_seconds`.
+- **Consumer**: Concurrent processing (`prefetch`), automatic retries.
+- **Transaction**: ACID guarantees across multiple operations:
+  ```python
+  async with broker.transaction() as tx:
+      await tx.producer().send("q1", payload)
+      # Atomic: all or nothing
+  ```
 
-1. **Interfaces First**: Clear contracts defined before implementation
-2. **Type Safety**: Every function and data structure is fully typed
-3. **Simplicity**: Direct mapping to PostgreSQL features
-4. **Immutability**: Messages and configs are frozen dataclasses
-5. **Functional**: Pure functions and minimal side effects
-6. **No Polling**: LISTEN/NOTIFY for real-time message delivery
+### Key Configuration
+- **Database**: Host, port, pool size, SSL.
+- **Queue**: `visibility_timeout`, `max_retries`, `backoff_factor`.
+- **Environment**: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`.
 
-## Features Implemented
+---
 
-✅ **Complete Implementation**:
-- Typed interfaces using Protocol classes
-- PostgreSQL broker with connection pooling
-- Producer for sending messages (single and batch)
-- Consumer with LISTEN/NOTIFY for real-time delivery
-- Queue management and statistics
-- Transaction support for atomic operations
-- Automatic retry with exponential backoff
-- Delayed message delivery
-- Dead letter queue support
-- Graceful shutdown
-- Database schema with functions and triggers
-
-## Examples
-
-See the `examples.py` and `example_complete.py` files for comprehensive usage examples including:
-
-- Basic producer/consumer
-- Message filtering
-- Retry logic with `@with_retry` decorator
-- Delayed messages
-- Transactional sends
-- Queue management
-- Graceful shutdown
-
-## API Reference
-
-### Broker
-
-```python
-broker = create_broker(config)
-await broker.connect()
-await broker.initialize_schema()
-
-producer = broker.producer()
-consumer = broker.consumer()
-queue = broker.queue("name")
-await broker.create_queue("name")
-```
-
-### Producer
-
-```python
-# Send single message
-msg = await producer.send(queue="tasks", payload={...})
-
-# Send with delay
-msg = await producer.send(queue="tasks", payload={...}, delay_seconds=60)
-
-# Send batch
-msgs = await producer.send_batch(queue="tasks", payloads=[{...}, {...}])
-```
-
-### Consumer
-
-```python
-async def handler(message: Message) -> None:
-    print(message.payload)
-
-await consumer.consume(queue="tasks", handler=handler, prefetch=5)
-await consumer.stop()  # Graceful shutdown
-```
-
-### Queue
-
-```python
-size = await queue.size()
-stats = await queue.stats()
-await queue.purge()
-await queue.delete()
-```
-
-## Testing & Code Quality
-
-The library includes a comprehensive test suite with 90%+ coverage and strict code quality checks.
-
-### Run Tests
-
-```bash
-# Run all tests
-./run_tests.sh
-
-# Or directly with poetry
-poetry run pytest
-
-# Run with coverage
-./run_tests.sh coverage
-```
-
-### Code Quality
-
-```bash
-# Run all quality checks (linting + type checking)
-./scripts/lint.sh
-
-# Auto-format and auto-fix issues
-./scripts/format.sh
-
-# Or run individual tools:
-poetry run ruff check .           # Linting
-poetry run ruff format .          # Formatting
-poetry run mypy postgres_messaging # Type checking
-```
-
-See [tests/README.md](tests/README.md) for detailed testing documentation.
-
-## Next Steps
-
-Optional enhancements:
-- Add metrics and observability
-
-## Requirements
-
-- Python 3.14+ (use asdf: `asdf install`)
-- PostgreSQL 14+
-- Poetry for dependency management
-- asyncpg 0.31.0+ (async PostgreSQL driver)
-
-## License
-
-TBD
+## ⚙️ Production Considerations
+- **Connection Pooling**: Adjust `pool_size` based on concurrency needs.
+- **Visibility Timeout**: Ensure it's longer than your slowest handler.
+- **Monitoring**: Use `broker.health_check()` and `queue.stats()`.
