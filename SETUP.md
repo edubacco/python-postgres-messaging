@@ -34,12 +34,6 @@ poetry install
 poetry shell
 ```
 
-Or run commands without activating the shell:
-
-```bash
-poetry run python example_complete.py
-```
-
 ### 2. Setup PostgreSQL
 
 Start PostgreSQL if not already running:
@@ -86,18 +80,9 @@ psql -U postgres -d messaging -f schema.sql
 ### Basic Example
 
 ```bash
-python example_complete.py
+python examples/consumer_forever.py
 ```
 
-### Run Specific Examples
-
-Edit `example_complete.py` to run specific examples:
-
-```python
-if __name__ == "__main__":
-    # Run only the example you want
-    asyncio.run(example_with_broker())
-```
 
 ## Configuration
 
@@ -226,7 +211,7 @@ poetry update
 ## Next Steps
 
 - Read [ARCHITECTURE.md](ARCHITECTURE.md) to understand the design
-- Check [examples.py](examples.py) for more usage patterns
+- Check [examples](examples/) folder for more usage patterns
 - Read the [README.md](README.md) for API documentation
 - Start building your application!
 
