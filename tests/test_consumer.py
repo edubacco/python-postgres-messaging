@@ -7,8 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from postgres_messaging.consumer import PostgresConsumer, with_retry
-from postgres_messaging.exceptions import MessageProcessingError
+from postgres_messaging.consumer import PostgresConsumer
 from postgres_messaging.interfaces import Message
 
 
@@ -18,10 +17,9 @@ class TestPostgresConsumer:
     @pytest.mark.asyncio
     async def test_consumer_initialization(self, mock_pool):
         """Test consumer initialization with default settings."""
-        consumer = PostgresConsumer(mock_pool, max_retries=5, visibility_timeout=60)
+        consumer = PostgresConsumer(mock_pool, visibility_timeout=60)
 
         assert consumer._pool == mock_pool
-        assert consumer._max_retries == 5
         assert consumer._visibility_timeout == 60
         assert consumer._running is False
 
@@ -95,6 +93,8 @@ class TestPostgresConsumer:
         mock_pool.fetchval.assert_called_once()
         call_args = mock_pool.fetchval.call_args[0]
         assert "fail_message" in call_args[0]
+        # Should not pass max_retries anymore
+        assert len(call_args) == 3  # query, uuid, error
 
     @pytest.mark.asyncio
     async def test_process_message_success(self, mock_pool, sample_message):
@@ -194,80 +194,3 @@ class TestPostgresConsumer:
 
         await consumer.stop()
         assert consumer._running is False
-
-
-class TestWithRetry:
-    """Tests for with_retry decorator."""
-
-    @pytest.mark.asyncio
-    async def test_with_retry_success_first_attempt(self, sample_message):
-        """Test handler succeeds on first attempt."""
-        call_count = 0
-
-        async def handler(message: Message) -> None:
-            nonlocal call_count
-            call_count += 1
-
-        wrapped = with_retry(handler, max_attempts=3)
-        await wrapped(sample_message)
-
-        assert call_count == 1
-
-    @pytest.mark.asyncio
-    async def test_with_retry_success_after_failures(self, sample_message):
-        """Test handler succeeds after initial failures."""
-        call_count = 0
-
-        async def handler(message: Message) -> None:
-            nonlocal call_count
-            call_count += 1
-            if call_count < 3:
-                raise Exception("Temporary failure")
-
-        wrapped = with_retry(handler, max_attempts=3, backoff_base=0.01)
-        await wrapped(sample_message)
-
-        assert call_count == 3
-
-    @pytest.mark.asyncio
-    async def test_with_retry_all_attempts_fail(self, sample_message):
-        """Test all retry attempts fail."""
-        call_count = 0
-
-        async def handler(message: Message) -> None:
-            nonlocal call_count
-            call_count += 1
-            raise Exception("Always fails")
-
-        wrapped = with_retry(handler, max_attempts=3, backoff_base=0.01)
-
-        with pytest.raises(MessageProcessingError, match="failed after 3 attempts"):
-            await wrapped(sample_message)
-
-        assert call_count == 3
-
-    @pytest.mark.asyncio
-    async def test_with_retry_exponential_backoff(self, sample_message):
-        """Test exponential backoff timing."""
-        import time
-
-        call_times = []
-
-        async def handler(message: Message) -> None:
-            call_times.append(time.time())
-            if len(call_times) < 3:
-                raise Exception("Fail")
-
-        wrapped = with_retry(handler, max_attempts=3, backoff_base=0.1)
-        await wrapped(sample_message)
-
-        # Verify backoff delays (approximately)
-        # First retry: 0.1s, second retry: 0.2s
-        assert len(call_times) == 3
-        if len(call_times) >= 2:
-            delay1 = call_times[1] - call_times[0]
-            assert delay1 >= 0.1  # At least base delay
-
-        if len(call_times) >= 3:
-            delay2 = call_times[2] - call_times[1]
-            assert delay2 >= 0.2  # At least 2x base delay

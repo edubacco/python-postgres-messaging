@@ -157,21 +157,30 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION fail_message(
     p_message_id UUID,
     p_error TEXT,
-    p_max_retries INTEGER DEFAULT 3,
     p_backoff_seconds INTEGER DEFAULT 60
 )
 RETURNS BOOLEAN AS $$
 DECLARE
     current_attempt INTEGER;
+    v_max_retries INTEGER;
+    v_queue VARCHAR(255);
     updated_rows INTEGER;
 BEGIN
-    -- Get current attempt
-    SELECT attempt INTO current_attempt
+    -- Get current attempt and queue
+    SELECT attempt, queue INTO current_attempt, v_queue
     FROM messages
     WHERE id = p_message_id;
 
+    -- Get max_retries from queue
+    SELECT max_retries INTO v_max_retries
+    FROM queues
+    WHERE name = v_queue;
+
+    -- Default if queue not found (should not happen)
+    v_max_retries := COALESCE(v_max_retries, 3);
+
     -- Determine if should move to dead letter or retry
-    IF current_attempt >= p_max_retries THEN
+    IF current_attempt >= v_max_retries THEN
         -- Move to dead letter
         UPDATE messages
         SET

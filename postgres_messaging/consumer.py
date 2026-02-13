@@ -8,7 +8,6 @@ import logging
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from .exceptions import MessageProcessingError
 from .interfaces import Consumer
 from .producer import _row_to_message
 
@@ -30,17 +29,15 @@ class PostgresConsumer(Consumer):
     visibility timeout support.
     """
 
-    def __init__(self, pool: asyncpg.Pool, *, max_retries: int = 3, visibility_timeout: int = 30):
+    def __init__(self, pool: asyncpg.Pool, *, visibility_timeout: int = 30):
         """
         Initialize consumer.
 
         Args:
             pool: Connection pool for database operations
-            max_retries: Maximum processing attempts before dead-letter
             visibility_timeout: Seconds before message becomes visible again
         """
         self._pool = pool
-        self._max_retries = max_retries
         self._visibility_timeout = visibility_timeout
         self._running = False
         self._listen_connection: asyncpg.Connection | None = None
@@ -185,9 +182,9 @@ class PostgresConsumer(Consumer):
             message: Message that failed processing
             error: Error description
         """
-        query = "SELECT fail_message($1, $2, $3)"
+        query = "SELECT fail_message($1, $2)"
         try:
-            await self._pool.fetchval(query, UUID(message.id), error, self._max_retries)
+            await self._pool.fetchval(query, UUID(message.id), error)
         except Exception as e:
             logger.error(f"Error failing message {message.id}: {e}")
 
@@ -208,44 +205,3 @@ class PostgresConsumer(Consumer):
             finally:
                 self._listen_connection = None
                 self._notification_event = None
-
-
-# Functional helper for creating message handlers with retry logic
-def with_retry(
-    handler: MessageHandler, *, max_attempts: int = 3, backoff_base: float = 1.0
-) -> MessageHandler:
-    """
-    Wrap a handler with automatic retry logic.
-
-    Args:
-        handler: Original handler function
-        max_attempts: Maximum retry attempts
-        backoff_base: Base delay for exponential backoff
-
-    Returns:
-        Wrapped handler with retry logic
-    """
-
-    async def wrapped_handler(message: Message) -> None:
-        last_error = None
-
-        for attempt in range(max_attempts):
-            try:
-                await handler(message)
-                return  # Success
-            except Exception as e:
-                last_error = e
-                if attempt < max_attempts - 1:
-                    delay = backoff_base * (2**attempt)
-                    logger.warning(
-                        f"Handler failed (attempt {attempt + 1}/{max_attempts}), "
-                        f"retrying in {delay}s: {e}"
-                    )
-                    await asyncio.sleep(delay)
-
-        # All attempts failed
-        raise MessageProcessingError(
-            f"Handler failed after {max_attempts} attempts: {last_error}"
-        ) from last_error
-
-    return wrapped_handler

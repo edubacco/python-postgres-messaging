@@ -146,7 +146,6 @@ class TestPostgresBroker:
         consumer = broker.consumer()
 
         assert isinstance(consumer, PostgresConsumer)
-        assert consumer._max_retries == broker_config.queue.max_retries
         assert consumer._visibility_timeout == broker_config.queue.visibility_timeout
 
     def test_consumer_raises_when_not_connected(self, broker_config):

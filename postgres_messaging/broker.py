@@ -132,7 +132,6 @@ class PostgresBroker(Broker):
 
         return PostgresConsumer(
             pool,
-            max_retries=queue_config.max_retries,
             visibility_timeout=queue_config.visibility_timeout,
         )
 
