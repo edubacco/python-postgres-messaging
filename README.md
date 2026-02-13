@@ -75,8 +75,8 @@ async def main():
 ### Commands
 - **Lint**: `./scripts/lint.sh` (Ruff + Mypy)
 - **Format**: `./scripts/format.sh` (Ruff auto-fix)
-- **Unit Tests**: `./run_tests.sh` (Mocked, fast)
-- **Integration Tests**: `./run_integration_tests.sh` (Requires Postgres)
+- **All Tests**: `./scripts/run_tests.sh` (Runs unit + integration with Docker)
+- **Unit Tests**: `./scripts/run_tests.sh unit` (Mocked, fast, no Docker)
 
 ### Project Structure
 - `postgres_messaging/`: Core package (interfaces, broker, producer, consumer).

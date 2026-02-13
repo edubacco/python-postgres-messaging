@@ -31,7 +31,7 @@ pytest
 Or use the test runner script:
 
 ```bash
-./run_tests.sh
+./scripts/run_tests.sh
 ```
 
 ### Run Specific Test Files
@@ -60,22 +60,10 @@ pytest --cov=. --cov-report=html
 Or:
 
 ```bash
-./run_tests.sh coverage
+./scripts/run_tests.sh coverage
 ```
 
 Open `htmlcov/index.html` to view the coverage report.
-
-### Run Tests in Watch Mode
-
-```bash
-./run_tests.sh watch
-```
-
-Requires `pytest-watch`:
-
-```bash
-pip install pytest-watch
-```
 
 ## Test Categories
 
@@ -84,7 +72,7 @@ pip install pytest-watch
 Fast tests that use mocking and don't require a database:
 
 ```bash
-pytest -m "not integration"
+./scripts/run_tests.sh unit
 ```
 
 ### Integration Tests
@@ -92,10 +80,14 @@ pytest -m "not integration"
 Tests that require a running PostgreSQL database:
 
 ```bash
-pytest -m integration
+./scripts/run_tests.sh integration
 ```
 
-Note: Integration tests are currently not included but can be added.
+By default, integration tests will start a PostgreSQL container using Docker Compose. If you have a database already running, you can use:
+
+```bash
+./scripts/run_tests.sh integration --no-docker
+```
 
 ## Writing Tests
 
