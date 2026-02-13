@@ -207,8 +207,6 @@ class TestMessageHandler:
         await task
 
         assert len(processed_messages) == 3
-        # Orders might vary if processed concurrently, but here prefetch=1 by default?
-        # consume prefetch defaults to 1.
         assert {"id": 1} in processed_messages
         assert {"id": 2} in processed_messages
         assert {"id": 3} in processed_messages

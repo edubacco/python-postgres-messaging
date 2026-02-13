@@ -91,7 +91,7 @@ async def main():
 ### Core Interfaces
 - **Broker**: Lifecycle and factory for producers/consumers.
 - **Producer**: Atomic single/batch sends, optional `delay_seconds`.
-- **Consumer**: Concurrent processing (`prefetch`), automatic retries.
+- **Consumer**: Automatic retries.
 - **Transaction**: ACID guarantees across multiple operations:
   ```python
   async with broker.transaction() as tx:
