@@ -229,7 +229,7 @@ class TestCreateQueueIfNotExists:
         mock_pool.execute = AsyncMock()
 
         queue = await create_queue_if_not_exists(
-            mock_pool, "test_queue", max_retries=5, visibility_timeout=60, dead_letter_queue="dlq"
+            mock_pool, "test_queue", max_retries=5, visibility_timeout=60
         )
 
         assert queue.name == "test_queue"
@@ -238,7 +238,6 @@ class TestCreateQueueIfNotExists:
         assert call_args[1] == "test_queue"
         assert call_args[2] == 5  # max_retries
         assert call_args[3] == 60  # visibility_timeout
-        assert call_args[4] == "dlq"  # dead_letter_queue
 
     @pytest.mark.asyncio
     async def test_create_queue_idempotent(self, mock_pool):

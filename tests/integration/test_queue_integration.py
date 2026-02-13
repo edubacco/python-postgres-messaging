@@ -62,7 +62,7 @@ class TestQueueOperations:
         queue2 = await broker.create_queue("list_test_2")
 
         # List queues
-        queues = await list_queues(broker._pool)
+        queues = await list_queues(broker._ensure_connected())
 
         assert "list_test_1" in queues
         assert "list_test_2" in queues

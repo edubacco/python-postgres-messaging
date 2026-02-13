@@ -131,7 +131,6 @@ async def create_queue_if_not_exists(
     *,
     max_retries: int = 3,
     visibility_timeout: int = 30,
-    dead_letter_queue: str | None = None,
 ) -> PostgresQueue:
     """
     Create a queue if it doesn't exist.
@@ -141,18 +140,17 @@ async def create_queue_if_not_exists(
         name: Queue name
         max_retries: Maximum processing attempts
         visibility_timeout: Default visibility timeout
-        dead_letter_queue: Optional dead letter queue name
 
     Returns:
         Queue instance
     """
     query = """
-        INSERT INTO queues (name, max_retries, visibility_timeout, dead_letter_queue)
-        VALUES ($1, $2, $3, $4)
+        INSERT INTO queues (name, max_retries, visibility_timeout)
+        VALUES ($1, $2, $3)
         ON CONFLICT (name) DO NOTHING
     """
 
-    await pool.execute(query, name, max_retries, visibility_timeout, dead_letter_queue)
+    await pool.execute(query, name, max_retries, visibility_timeout)
 
     return PostgresQueue(pool, name)
 

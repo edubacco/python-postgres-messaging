@@ -45,13 +45,11 @@ class QueueConfig:
         max_retries: Maximum processing attempts before dead-letter
         retry_backoff: Backoff strategy for retries
         visibility_timeout: Default visibility timeout in seconds
-        dead_letter_queue: Optional dead letter queue name
     """
 
     max_retries: int = 3
     retry_backoff: Literal["linear", "exponential"] = "exponential"
     visibility_timeout: int = 30
-    dead_letter_queue: str | None = None
 
 
 @dataclass(frozen=True)

@@ -157,7 +157,6 @@ class PostgresBroker(Broker):
         *,
         max_retries: int | None = None,
         visibility_timeout: int | None = None,
-        dead_letter_queue: str | None = None,
     ) -> Queue:
         """
         Create a new queue if it doesn't exist.
@@ -166,7 +165,6 @@ class PostgresBroker(Broker):
             name: Queue name
             max_retries: Override default max retries
             visibility_timeout: Override default visibility timeout
-            dead_letter_queue: Optional dead letter queue name
 
         Returns:
             Created or existing queue
@@ -182,7 +180,6 @@ class PostgresBroker(Broker):
             name,
             max_retries=max_retries or queue_config.max_retries,
             visibility_timeout=visibility_timeout or queue_config.visibility_timeout,
-            dead_letter_queue=dead_letter_queue or queue_config.dead_letter_queue,
         )
 
     def transaction(self) -> Transaction:

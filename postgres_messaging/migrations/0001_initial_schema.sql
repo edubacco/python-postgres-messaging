@@ -31,11 +31,9 @@ CREATE TABLE queues (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     max_retries INTEGER NOT NULL DEFAULT 3,
     visibility_timeout INTEGER NOT NULL DEFAULT 30,
-    dead_letter_queue VARCHAR(255),
 
     CONSTRAINT visibility_timeout_positive CHECK (visibility_timeout > 0),
-    CONSTRAINT max_retries_non_negative CHECK (max_retries >= 0),
-    CONSTRAINT no_self_dlq CHECK (dead_letter_queue != name)
+    CONSTRAINT max_retries_non_negative CHECK (max_retries >= 0)
 );
 
 -- Main messages table

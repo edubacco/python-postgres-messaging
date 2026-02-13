@@ -82,13 +82,11 @@ class TestQueueConfig:
             max_retries=5,
             retry_backoff="exponential",
             visibility_timeout=60,
-            dead_letter_queue="dlq",
         )
 
         assert config.max_retries == 5
         assert config.retry_backoff == "exponential"
         assert config.visibility_timeout == 60
-        assert config.dead_letter_queue == "dlq"
 
     def test_queue_config_defaults(self):
         """Test queue configuration with defaults."""
@@ -97,7 +95,6 @@ class TestQueueConfig:
         assert config.max_retries == 3
         assert config.retry_backoff == "exponential"
         assert config.visibility_timeout == 30
-        assert config.dead_letter_queue is None
 
     def test_queue_config_linear_backoff(self):
         """Test queue config with linear backoff."""

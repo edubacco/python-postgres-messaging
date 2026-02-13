@@ -17,9 +17,7 @@ async def queue_management() -> None:
 
     async with create_broker(config) as broker:
         # Create queue
-        queue = await broker.create_queue(
-            TEST_QUEUE_NAME, max_retries=5, visibility_timeout=60, dead_letter_queue="emails_dlq"
-        )
+        queue = await broker.create_queue(TEST_QUEUE_NAME, max_retries=5, visibility_timeout=60)
 
         # Check queue size
         size = await queue.size()

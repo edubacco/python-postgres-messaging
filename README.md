@@ -31,8 +31,8 @@ A simple, typed Python messaging library using PostgreSQL as both broker and per
 3. **Listen**: Consumer `LISTEN`s for notifications (no polling).
 4. **Process**: Consumer fetches message using `FOR UPDATE SKIP LOCKED`, sets status=PROCESSING.
 5. **Complete**: Handler succeeds -> status=COMPLETED.
-6. **Retry**: Handler fails -> Increment attempt, apply backoff, set `available_at`.
-7. **DLQ**: After `max_retries` -> move to dead-letter queue.
+6. **Retry**: Handler fails -> Increment attempt, apply exponential backoff, set `available_at`.
+7. **Dead Letter**: After `max_retries` -> status=DEAD_LETTER (isolated from processing).
 
 ---
 
@@ -101,8 +101,16 @@ async def main():
 
 ### Key Configuration
 - **Database**: Host, port, pool size, SSL.
-- **Queue**: `visibility_timeout`, `max_retries`, `backoff_factor`.
+- **Queue**: `visibility_timeout`, `max_retries`.
 - **Environment**: `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`.
+
+### Dead Letter Handling
+This library handles "Dead Letters" by status isolation. 
+When a message exceeds its `max_retries` (configured per queue):
+1. Its status is set to `dead_letter` in the database.
+2. The error message that caused the final failure is stored in the `error` column.
+3. The message is excluded from all future processing cycles.
+You can monitor the number of dead letters via `queue.stats()`.
 
 ---
 

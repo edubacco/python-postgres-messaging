@@ -199,9 +199,7 @@ class TestPostgresBroker:
         mock_pool.execute = AsyncMock()
         broker._pool = mock_pool
 
-        queue = await broker.create_queue(
-            "test_queue", max_retries=5, visibility_timeout=60, dead_letter_queue="dlq"
-        )
+        queue = await broker.create_queue("test_queue", max_retries=5, visibility_timeout=60)
 
         assert queue.name == "test_queue"
 
