@@ -3,13 +3,12 @@ Tests for the Consumer implementation.
 """
 
 from unittest.mock import AsyncMock, patch
-from uuid import uuid4
 
 import pytest
 
-from postgres_messaging.consumer import PostgresConsumer, filter_messages, with_retry
+from postgres_messaging.consumer import PostgresConsumer, with_retry
 from postgres_messaging.exceptions import MessageProcessingError
-from postgres_messaging.interfaces import Message, MessageStatus
+from postgres_messaging.interfaces import Message
 
 
 class TestPostgresConsumer:
@@ -226,87 +225,3 @@ class TestWithRetry:
         if len(call_times) >= 3:
             delay2 = call_times[2] - call_times[1]
             assert delay2 >= 0.2  # At least 2x base delay
-
-
-class TestFilterMessages:
-    """Tests for filter_messages decorator."""
-
-    @pytest.mark.asyncio
-    async def test_filter_messages_passes_matching(self, sample_message):
-        """Test that matching messages are processed."""
-        handler_called = False
-
-        @filter_messages(lambda msg: msg.queue == "test_queue")
-        async def handler(message: Message) -> None:
-            nonlocal handler_called
-            handler_called = True
-
-        await handler(sample_message)
-
-        assert handler_called
-
-    @pytest.mark.asyncio
-    async def test_filter_messages_blocks_non_matching(self, sample_message):
-        """Test that non-matching messages are filtered out."""
-        handler_called = False
-
-        @filter_messages(lambda msg: msg.queue == "other_queue")
-        async def handler(message: Message) -> None:
-            nonlocal handler_called
-            handler_called = True
-
-        await handler(sample_message)
-
-        assert not handler_called
-
-    @pytest.mark.asyncio
-    async def test_filter_messages_by_payload(self):
-        """Test filtering by payload content."""
-        from datetime import datetime
-
-        high_priority = Message(
-            id=str(uuid4()),
-            queue="tasks",
-            payload={"priority": "high", "data": 1},
-            created_at=datetime.now(),
-            status=MessageStatus.PENDING,
-            attempt=0,
-        )
-
-        low_priority = Message(
-            id=str(uuid4()),
-            queue="tasks",
-            payload={"priority": "low", "data": 2},
-            created_at=datetime.now(),
-            status=MessageStatus.PENDING,
-            attempt=0,
-        )
-
-        processed = []
-
-        @filter_messages(lambda msg: msg.payload.get("priority") == "high")
-        async def handler(message: Message) -> None:
-            processed.append(message.payload["data"])
-
-        await handler(high_priority)
-        await handler(low_priority)
-
-        assert processed == [1]
-
-    @pytest.mark.asyncio
-    async def test_filter_messages_complex_predicate(self, sample_message):
-        """Test filtering with complex predicate."""
-        handler_called = False
-
-        @filter_messages(
-            lambda msg: (
-                msg.status == MessageStatus.PENDING and msg.attempt == 0 and "action" in msg.payload
-            )
-        )
-        async def handler(message: Message) -> None:
-            nonlocal handler_called
-            handler_called = True
-
-        await handler(sample_message)
-
-        assert handler_called

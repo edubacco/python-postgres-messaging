@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import asyncpg
 
-from postgres_messaging.consumer import PostgresConsumer, filter_messages, with_retry
+from postgres_messaging.consumer import PostgresConsumer, with_retry
 from postgres_messaging.producer import PostgresProducer
 from postgres_messaging.queue import create_queue_if_not_exists
 
@@ -101,31 +101,6 @@ async def example_with_retry() -> None:
 
         consumer = PostgresConsumer(pool)
         await consumer.consume(queue="tasks", handler=handler_with_retry, prefetch=10)
-
-    finally:
-        await pool.close()
-
-
-async def example_message_filtering() -> None:
-    """Example using message filtering."""
-
-    pool = await asyncpg.create_pool(
-        host="localhost", database="messaging", user="postgres", password="secret"
-    )
-
-    try:
-        # Only process orders
-        @filter_messages(lambda msg: msg.payload.get("type") == "order")
-        async def handle_orders(message: Message) -> None:
-            print(f"Processing order: {message.payload}")
-
-        # Only process messages for specific user
-        @filter_messages(lambda msg: msg.payload.get("user_id") == 42)
-        async def handle_user_messages(message: Message) -> None:
-            print(f"Processing for user 42: {message.payload}")
-
-        consumer = PostgresConsumer(pool)
-        await consumer.consume(queue="tasks", handler=handle_orders, prefetch=5)
 
     finally:
         await pool.close()

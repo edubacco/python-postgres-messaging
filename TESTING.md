@@ -50,7 +50,6 @@ Tests for message consumer:
 - Message completion and failure
 - Handler execution (success and failure)
 - with_retry decorator functionality
-- filter_messages decorator functionality
 - Exponential backoff timing
 
 **Tests**: 20 tests covering consumer and decorators

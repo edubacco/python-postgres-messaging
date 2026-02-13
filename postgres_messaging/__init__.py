@@ -16,7 +16,7 @@ from .config import (
     DatabaseConfig,
     QueueConfig,
 )
-from .consumer import PostgresConsumer, filter_messages, with_retry
+from .consumer import PostgresConsumer, with_retry
 from .exceptions import (
     MessageError,
     MessageProcessingError,
@@ -75,7 +75,6 @@ __all__ = [
     "create_broker",
     "create_broker_from_url",
     "create_queue_if_not_exists",
-    "filter_messages",
     "list_queues",
     # Utilities
     "with_retry",

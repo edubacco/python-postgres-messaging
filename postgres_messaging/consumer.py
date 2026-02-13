@@ -288,34 +288,3 @@ def with_retry(
         ) from last_error
 
     return wrapped_handler
-
-
-# Functional helper for message filtering
-def filter_messages(
-    predicate: Callable[[Message], bool],
-) -> Callable[[MessageHandler], MessageHandler]:
-    """
-    Create a message filter decorator.
-
-    Args:
-        predicate: Function that returns True if message should be processed
-
-    Returns:
-        Decorator that filters messages based on predicate
-
-    Example:
-        @filter_messages(lambda msg: msg.payload.get('type') == 'order')
-        async def handle_orders(message: Message) -> None:
-            ...
-    """
-
-    def decorator(handler: MessageHandler) -> MessageHandler:
-        async def wrapped_handler(message: Message) -> None:
-            if predicate(message):
-                await handler(message)
-            else:
-                logger.debug(f"Message {message.id} filtered out")
-
-        return wrapped_handler
-
-    return decorator
