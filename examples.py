@@ -3,87 +3,64 @@ Usage examples for the PostgreSQL messaging library.
 """
 
 import asyncio
+import logging
 from typing import TYPE_CHECKING
 
-import asyncpg
-
-from postgres_messaging.consumer import PostgresConsumer, with_retry
-from postgres_messaging.producer import PostgresProducer
-from postgres_messaging.queue import create_queue_if_not_exists
+from postgres_messaging.broker import create_broker
+from postgres_messaging.config import BrokerConfig, DatabaseConfig
 
 if TYPE_CHECKING:
     from postgres_messaging.interfaces import Message
 
+# Configure logging to see what's happening
+logging.basicConfig(level=logging.INFO)
+
 
 async def example_basic_usage() -> None:
-    """Basic producer and consumer example."""
+    """Basic usage example with the Broker."""
 
-    # Create connection pool
-    pool = await asyncpg.create_pool(
-        host="localhost",
-        port=5432,
-        database="messaging",
-        user="postgres",
-        password="secret",
-        min_size=5,
-        max_size=20,
+    config = BrokerConfig(
+        database=DatabaseConfig(
+            host="localhost", database="messaging", user="postgres", password="secret"
+        )
     )
 
-    try:
-        # Create queue
-        queue = await create_queue_if_not_exists(
-            pool, "tasks", max_retries=3, visibility_timeout=30
-        )
+    async with create_broker(config) as broker:
+        # 1. Ensure queue exists
+        await broker.create_queue("tasks")
 
-        print(f"Queue '{queue.name}' ready")
+        # 2. Send a message
+        producer = broker.producer()
+        await producer.send(queue="tasks", payload={"task": "process_data", "id": 123})
 
-        # Producer: Send messages
-        producer = PostgresProducer(pool)
+        # 3. Consume messages
+        async def handle_message(message: Message) -> None:
+            print(f"Received: {message.payload}")
 
-        message = await producer.send(
-            queue="tasks", payload={"action": "process_order", "order_id": 12345}
-        )
-        print(f"Sent message: {message.id}")
+        consumer = broker.consumer()
+        # Start consuming in background
+        consume_task = asyncio.create_task(consumer.consume(queue="tasks", handler=handle_message))
 
-        # Send batch
-        messages = await producer.send_batch(
-            queue="tasks",
-            payloads=[
-                {"action": "send_email", "to": "user1@example.com"},
-                {"action": "send_email", "to": "user2@example.com"},
-            ],
-        )
-        print(f"Sent {len(messages)} messages in batch")
+        # Wait a bit
+        await asyncio.sleep(2)
 
-        # Consumer: Process messages
-        async def handle_task(message: Message) -> None:
-            action = message.payload.get("action")
-            print(f"Processing {action}: {message.payload}")
-            # Simulate work
-            await asyncio.sleep(0.5)
-            print(f"Completed {action}")
-
-        consumer = PostgresConsumer(pool, max_retries=3)
-
-        # Start consuming (this blocks)
-        await consumer.consume(
-            queue="tasks",
-            handler=handle_task,
-            prefetch=5,  # Process up to 5 messages concurrently
-        )
-
-    finally:
-        await pool.close()
+        # 4. Stop gracefully
+        await consumer.stop()
+        await consume_task
 
 
 async def example_with_retry() -> None:
-    """Example using the with_retry decorator."""
+    """Example using the with_retry decorator with the Broker."""
 
-    pool = await asyncpg.create_pool(
-        host="localhost", database="messaging", user="postgres", password="secret"
+    from postgres_messaging.consumer import with_retry
+
+    config = BrokerConfig(
+        database=DatabaseConfig(
+            host="localhost", database="messaging", user="postgres", password="secret"
+        )
     )
 
-    try:
+    async with create_broker(config) as broker:
         # Define handler that might fail
         async def unreliable_handler(message: Message) -> None:
             import random
@@ -99,24 +76,52 @@ async def example_with_retry() -> None:
             backoff_base=2.0,  # 2s, 4s, 8s
         )
 
-        consumer = PostgresConsumer(pool)
-        await consumer.consume(queue="tasks", handler=handler_with_retry, prefetch=10)
+        consumer = broker.consumer()
+        consume_task = asyncio.create_task(
+            consumer.consume(queue="tasks", handler=handler_with_retry)
+        )
 
-    finally:
-        await pool.close()
+        await asyncio.sleep(5)
+        await consumer.stop()
+        await consume_task
+
+
+async def example_message_filtering() -> None:
+    """Example using message filtering with the Broker."""
+
+    config = BrokerConfig(
+        database=DatabaseConfig(
+            host="localhost", database="messaging", user="postgres", password="secret"
+        )
+    )
+
+    async with create_broker(config) as broker:
+        # Only process orders
+        async def handle_orders(message: Message) -> None:
+            if message.payload.get("type") == "order":
+                print(f"Processing order: {message.payload}")
+
+        consumer = broker.consumer()
+        consume_task = asyncio.create_task(consumer.consume(queue="tasks", handler=handle_orders))
+
+        await asyncio.sleep(5)
+        await consumer.stop()
+        await consume_task
 
 
 async def example_queue_management() -> None:
-    """Example of queue operations."""
+    """Example of queue operations using the Broker."""
 
-    pool = await asyncpg.create_pool(
-        host="localhost", database="messaging", user="postgres", password="secret"
+    config = BrokerConfig(
+        database=DatabaseConfig(
+            host="localhost", database="messaging", user="postgres", password="secret"
+        )
     )
 
-    try:
+    async with create_broker(config) as broker:
         # Create queue
-        queue = await create_queue_if_not_exists(
-            pool, "emails", max_retries=5, visibility_timeout=60, dead_letter_queue="emails_dlq"
+        queue = await broker.create_queue(
+            "emails", max_retries=5, visibility_timeout=60, dead_letter_queue="emails_dlq"
         )
 
         # Check queue size
@@ -136,19 +141,18 @@ async def example_queue_management() -> None:
         exists = await queue.exists()
         print(f"Queue exists: {exists}")
 
-    finally:
-        await pool.close()
-
 
 async def example_delayed_messages() -> None:
-    """Example of delayed message delivery."""
+    """Example of delayed message delivery using the Broker."""
 
-    pool = await asyncpg.create_pool(
-        host="localhost", database="messaging", user="postgres", password="secret"
+    config = BrokerConfig(
+        database=DatabaseConfig(
+            host="localhost", database="messaging", user="postgres", password="secret"
+        )
     )
 
-    try:
-        producer = PostgresProducer(pool)
+    async with create_broker(config) as broker:
+        producer = broker.producer()
 
         # Send message that becomes available in 5 minutes
         message = await producer.send(
@@ -158,21 +162,20 @@ async def example_delayed_messages() -> None:
         )
         print(f"Scheduled message {message.id} for later delivery")
 
-    finally:
-        await pool.close()
-
 
 async def example_transactional_send() -> None:
-    """Example of sending messages within a transaction."""
+    """Example of sending messages within a transaction using the Broker."""
 
-    pool = await asyncpg.create_pool(
-        host="localhost", database="messaging", user="postgres", password="secret"
+    config = BrokerConfig(
+        database=DatabaseConfig(
+            host="localhost", database="messaging", user="postgres", password="secret"
+        )
     )
 
-    try:
-        async with pool.acquire() as conn, conn.transaction():
+    async with create_broker(config) as broker:
+        async with broker.transaction() as tx:
             # Use transaction-bound producer
-            producer = PostgresProducer(pool, connection=conn)
+            producer = tx.producer()
 
             # All sends are atomic - either all succeed or all rollback
             await producer.send(queue="orders", payload={"order_id": 1, "status": "created"})
@@ -186,29 +189,26 @@ async def example_transactional_send() -> None:
 
         print("All messages sent atomically")
 
-    finally:
-        await pool.close()
-
 
 async def example_graceful_shutdown() -> None:
-    """Example of graceful consumer shutdown."""
+    """Example of graceful consumer shutdown using the Broker."""
 
-    pool = await asyncpg.create_pool(
-        host="localhost", database="messaging", user="postgres", password="secret"
+    config = BrokerConfig(
+        database=DatabaseConfig(
+            host="localhost", database="messaging", user="postgres", password="secret"
+        )
     )
 
-    try:
+    async with create_broker(config) as broker:
 
         async def handle_message(message: Message) -> None:
             print(f"Processing: {message.payload}")
             await asyncio.sleep(2)  # Simulate long-running task
 
-        consumer = PostgresConsumer(pool)
+        consumer = broker.consumer()
 
         # Start consumer in background
-        consumer_task = asyncio.create_task(
-            consumer.consume(queue="tasks", handler=handle_message, prefetch=10)
-        )
+        consumer_task = asyncio.create_task(consumer.consume(queue="tasks", handler=handle_message))
 
         # Simulate running for a while
         await asyncio.sleep(10)
@@ -221,9 +221,6 @@ async def example_graceful_shutdown() -> None:
         await consumer_task
 
         print("Shutdown complete")
-
-    finally:
-        await pool.close()
 
 
 if __name__ == "__main__":

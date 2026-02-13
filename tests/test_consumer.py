@@ -2,7 +2,8 @@
 Tests for the Consumer implementation.
 """
 
-from unittest.mock import AsyncMock, patch
+import asyncio
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -133,21 +134,66 @@ class TestPostgresConsumer:
         assert "fail_message" in call_args[0]
 
     @pytest.mark.asyncio
+    async def test_process_message_sequentially(self, mock_pool, sample_message):
+        """Test processing multiple messages sequentially."""
+        mock_pool.fetchrow = AsyncMock(
+            side_effect=[
+                {
+                    "id": "00000000-0000-0000-0000-000000000001",
+                    "queue": "test",
+                    "payload": "{}",
+                    "status": "pending",
+                    "attempt": 1,
+                    "created_at": None,
+                    "available_at": None,
+                    "error": None,
+                },
+                {
+                    "id": "00000000-0000-0000-0000-000000000002",
+                    "queue": "test",
+                    "payload": "{}",
+                    "status": "pending",
+                    "attempt": 1,
+                    "created_at": None,
+                    "available_at": None,
+                    "error": None,
+                },
+                None,  # First poll cycle finishes
+                None,  # Second poll cycle (after wait) finishes
+            ]
+        )
+        mock_pool.fetchval = AsyncMock(return_value=True)
+
+        consumer = PostgresConsumer(mock_pool)
+
+        async def handler(message: Message) -> None:
+            pass
+
+        # Mock the process_message method to avoid DB calls
+        consumer._process_message = AsyncMock()  # type: ignore[method-assign]
+
+        # Mock add_listener to avoid needing a connection
+        mock_conn = AsyncMock()
+        mock_pool.acquire = AsyncMock(return_value=mock_conn)
+
+        # Stop consumer after some time to break the loop
+        async def stop_later() -> None:
+            await asyncio.sleep(0.2)
+            await consumer.stop()
+
+        await asyncio.gather(consumer.consume("test", handler), stop_later())
+
+        # Check if _process_message was called twice
+        assert consumer._process_message.call_count == 2
+
+    @pytest.mark.asyncio
     async def test_stop_consumer(self, mock_pool):
         """Test stopping consumer gracefully."""
         consumer = PostgresConsumer(mock_pool)
         consumer._running = True
 
-        # Create mock tasks
-        task1 = AsyncMock()
-        task2 = AsyncMock()
-        consumer._tasks = {task1, task2}
-
-        with patch("asyncio.gather", new=AsyncMock()) as mock_gather:
-            await consumer.stop()
-
-            assert consumer._running is False
-            mock_gather.assert_called_once()
+        await consumer.stop()
+        assert consumer._running is False
 
 
 class TestWithRetry:

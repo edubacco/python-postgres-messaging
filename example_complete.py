@@ -93,11 +93,11 @@ async def example_with_broker() -> None:
 
         # Process in background
         orders_task = asyncio.create_task(
-            orders_consumer.consume(queue="orders", handler=process_order, prefetch=2)
+            orders_consumer.consume(queue="orders", handler=process_order)
         )
 
         emails_task = asyncio.create_task(
-            emails_consumer.consume(queue="emails", handler=process_email, prefetch=5)
+            emails_consumer.consume(queue="emails", handler=process_email)
         )
 
         # Let them process for a bit
@@ -128,9 +128,10 @@ async def example_with_transactions() -> None:
     """Example using transactions for atomic operations."""
 
     # Method 2: Create broker from URL
-    broker = await create_broker_from_url("postgresql://postgres:secret@localhost:5432/messaging")
-
-    try:
+    # Note: create_broker_from_url returns a connected broker and can be used as a context manager
+    async with await create_broker_from_url(
+        "postgresql://postgres:secret@localhost:5432/messaging"
+    ) as broker:
         await broker.initialize_schema()
 
         # Create queue
@@ -179,9 +180,6 @@ async def example_with_transactions() -> None:
         orders_queue = broker.queue("orders")
         size = await orders_queue.size()
         logger.info(f"Orders queue now has {size} messages")
-
-    finally:
-        await broker.disconnect()
 
 
 async def example_with_context_manager() -> None:
@@ -255,7 +253,6 @@ async def example_delayed_and_retry() -> None:
             consumer.consume(
                 queue="scheduled_tasks",
                 handler=flaky_handler,
-                prefetch=1,
                 visibility_timeout=5,  # Short timeout for faster retries
             )
         )

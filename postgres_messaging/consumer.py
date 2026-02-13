@@ -43,16 +43,15 @@ class PostgresConsumer(Consumer):
         self._max_retries = max_retries
         self._visibility_timeout = visibility_timeout
         self._running = False
-        self._tasks: set[asyncio.Task[None]] = set()
         self._listen_connection: asyncpg.Connection | None = None
         self._listening_queues: dict[str, Callable[..., None]] = {}
+        self._notification_event: asyncio.Event | None = None
 
     async def consume(
         self,
         queue: str,
         handler: MessageHandler,
         *,
-        prefetch: int = 1,
         visibility_timeout: int | None = None,
     ) -> None:
         """
@@ -61,7 +60,6 @@ class PostgresConsumer(Consumer):
         Args:
             queue: Source queue name
             handler: Async function to process messages
-            prefetch: Number of messages to process concurrently
             visibility_timeout: Override default visibility timeout
 
         Raises:
@@ -72,6 +70,7 @@ class PostgresConsumer(Consumer):
 
         self._running = True
         timeout = visibility_timeout or self._visibility_timeout
+        self._notification_event = asyncio.Event()
 
         try:
             # Acquire dedicated connection for LISTEN
@@ -80,41 +79,39 @@ class PostgresConsumer(Consumer):
             # Subscribe to queue notifications
             channel = f"queue:{queue}"
 
-            def callback(*args: Any) -> None:
-                pass
+            def callback(*_: Any) -> None:
+                if self._notification_event:
+                    self._notification_event.set()
 
             await self._listen_connection.add_listener(channel, callback)
             self._listening_queues[channel] = callback
 
-            # Semaphore to limit concurrent processing
-            semaphore = asyncio.Semaphore(prefetch)
-
             # Process existing messages and wait for notifications
             while self._running:
+                # Clear event at start of cycle
+                self._notification_event.clear()
+
                 # Try to fetch and process available messages
-                for _ in range(prefetch):
-                    if not self._running:
-                        break
-
+                messages_processed = 0
+                while self._running:
                     message = await self._fetch_next_message(queue, timeout)
-                    if message is None:
-                        break  # No more messages available
+                    if message is None or not self._running:
+                        break  # No more messages available or stopped
 
-                    # Process message concurrently
-                    task = asyncio.create_task(
-                        self._process_message_with_semaphore(message, handler, semaphore)
-                    )
-                    self._tasks.add(task)
-                    task.add_done_callback(self._tasks.discard)
+                    messages_processed += 1
+                    # Process message sequentially
+                    await self._process_message(message, handler)
 
                 # Wait for notification or timeout
-                try:
-                    await asyncio.wait_for(
-                        self._wait_for_notification(),
-                        timeout=1.0,  # Poll every second
-                    )
-                except TimeoutError:
-                    continue  # Check for new messages anyway
+                if self._running and not self._notification_event.is_set():
+                    # If we processed any messages, we should poll again soon
+                    # but if no messages were found, we wait for a notification
+                    wait_timeout = 0.1 if messages_processed > 0 else 1.0
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(
+                            self._notification_event.wait(),
+                            timeout=wait_timeout,
+                        )
 
         finally:
             await self._cleanup()
@@ -123,14 +120,9 @@ class PostgresConsumer(Consumer):
         """Gracefully stop consuming messages."""
         logger.info("Stopping consumer...")
         self._running = False
-
-        # Wait for in-flight tasks to complete
-        if self._tasks:
-            logger.info(f"Waiting for {len(self._tasks)} tasks to complete...")
-            await asyncio.gather(*self._tasks, return_exceptions=True)
-
-        await self._cleanup()
-        logger.info("Consumer stopped")
+        if self._notification_event:
+            self._notification_event.set()
+        logger.info("Consumer stopped signal sent")
 
     async def _fetch_next_message(self, queue: str, visibility_timeout: int) -> Message | None:
         """
@@ -153,20 +145,6 @@ class PostgresConsumer(Consumer):
         except Exception as e:
             logger.error(f"Error fetching message: {e}")
             return None
-
-    async def _process_message_with_semaphore(
-        self, message: Message, handler: MessageHandler, semaphore: asyncio.Semaphore
-    ) -> None:
-        """
-        Process message with semaphore to limit concurrency.
-
-        Args:
-            message: Message to process
-            handler: Handler function
-            semaphore: Semaphore for concurrency control
-        """
-        async with semaphore:
-            await self._process_message(message, handler)
 
     async def _process_message(self, message: Message, handler: MessageHandler) -> None:
         """
@@ -213,24 +191,6 @@ class PostgresConsumer(Consumer):
         except Exception as e:
             logger.error(f"Error failing message {message.id}: {e}")
 
-    async def _wait_for_notification(self) -> None:
-        """
-        Wait for a notification on the LISTEN channel.
-
-        This is a blocking call that completes when a notification arrives.
-        """
-        if self._listen_connection is None:
-            return
-
-        # Wait for any notification
-        # The connection will wake up when pg_notify is called
-        while self._running:
-            # Sleep briefly and check if any notifications arrived
-            await asyncio.sleep(0.1)
-            # In practice, asyncpg handles notifications via callbacks
-            # This is just to keep the loop alive
-            break
-
     async def _cleanup(self) -> None:
         """Release resources and close connections."""
         if self._listen_connection:
@@ -247,6 +207,7 @@ class PostgresConsumer(Consumer):
                 logger.error(f"Error releasing connection: {e}")
             finally:
                 self._listen_connection = None
+                self._notification_event = None
 
 
 # Functional helper for creating message handlers with retry logic

@@ -152,7 +152,6 @@ class Consumer(ABC):
         queue: str,
         handler: MessageHandler,
         *,
-        prefetch: int = 1,
         visibility_timeout: int | None = None,
     ) -> None:
         """
@@ -161,7 +160,6 @@ class Consumer(ABC):
         Args:
             queue: Source queue name
             handler: Async function to process messages
-            prefetch: Number of messages to process concurrently
             visibility_timeout: Seconds before message becomes visible again
         """
 
