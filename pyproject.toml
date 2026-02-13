@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "postgres-messaging"
-version = "0.1.0"
+version = "0.0.1"
 description = "A simple, typed Python messaging library using PostgreSQL"
 authors = ["Eduardo Silvi <eduardo3q@gmail.com>"]
 readme = "README.md"
@@ -25,6 +25,9 @@ pytest-cov = "^6.0.0"
 mypy = "^1.14.0"
 ruff = "^0.14.1"
 pre-commit = "^4.0.0"
+
+[tool.poetry.requires-plugins]
+poetry-pre-commit-plugin = "*"
 
 [build-system]
 requires = ["poetry-core"]
